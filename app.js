@@ -278,7 +278,7 @@ function sucla() {
   return `<button class="btn" data-act="sheet" data-s="sucla">Katili açıkla${ob != null ? ` (${esc(name(other(S.me)))}: ${S.v.kisi[ob].ad})` : ""}</button>`;
 }
 function viewOyun() {
-  return `${ust(`<span id="sayac">${dk(gecen())}</span>`)}<div class="satir" id="satir">${satir()}</div>${tahta()}
+  return `${ust(`<span id="sayac">${dk(gecen())}</span><small class="svy s${S.v.N}">${SEVIYE[S.v.N]}</small>`)}<div class="satir" id="satir">${satir()}</div>${tahta()}
   <div class="alet"><div class="seg" id="modlar">${MOD.map(([m, t]) => `<button class="${S.mod === m ? "on" : ""}" data-act="mod" data-m="${m}">${t}</button>`).join("")}</div>
   <button data-act="geri" aria-label="Geri al"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5 4 9l4 4"/><path d="M4 9h10a5 5 0 0 1 0 10H9"/></svg></button>
   <button data-act="sheet" data-s="ipucu" class="ip">İpucu</button></div>
