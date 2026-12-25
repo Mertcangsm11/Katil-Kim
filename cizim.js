@@ -28,12 +28,13 @@ export function planSVG(P) {
     cam += `<rect x="${x}" y="${t}" width="${w}" height="${h}" rx="4" fill="#8fe3ff" stroke="${K}" stroke-width="4"/>`;
   }
   // oda adları: odanın en boş kenar satırına
-  let ad = "";
+  let ad = ""; const etiket = {};   // etiket: oda adının üstünü (u) ya da altını (a) kapladığı kareler
   for (const o of P.odalar) {
     const fs = Math.min(2.85 * N, (o.w * 100 - 26) / (o.ad.length * 0.56)), w = o.ad.length * fs * 0.56 + 16, h = fs * 1.25;
     const dolu = (r) => { let s = 0; for (let c = o.c; c < o.c + Math.min(o.w, Math.ceil(w / 100)); c++) s += P.esya[r * N + c] ? 1 : 0; return s; };
     const alt = dolu(o.r + o.h - 1) <= dolu(o.r), x = o.c * 100 + 6, y = alt ? (o.r + o.h) * 100 - h - 6 : o.r * 100 + 6;
+    for (let c = o.c; c < o.c + Math.min(o.w, Math.ceil((w + 6) / 100)); c++) etiket[(alt ? o.r + o.h - 1 : o.r) * N + c] = alt ? "a" : "u";
     ad += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 3}" fill="#26302d" fill-opacity=".86"/><text x="${x + w / 2}" y="${y + h * 0.76}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="#fff">${o.ad}</text>`;
   }
-  return { alt: `<svg class="pl" ${gb} aria-hidden="true">${z}${ds}${du}<rect x="-3" y="-3" width="${W + 6}" height="${W + 6}" rx="6" fill="none" stroke="${K}" stroke-width="14"/>${cam}</svg>`, ust: `<svg class="pl ad" ${gb} aria-hidden="true">${ad}</svg>` };
+  return { etiket, alt: `<svg class="pl" ${gb} aria-hidden="true">${z}${ds}${du}<rect x="-3" y="-3" width="${W + 6}" height="${W + 6}" rx="6" fill="none" stroke="${K}" stroke-width="14"/>${cam}</svg>`, ust: `<svg class="pl ad" ${gb} aria-hidden="true">${ad}</svg>` };
 }

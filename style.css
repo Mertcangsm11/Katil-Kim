@@ -40,6 +40,7 @@ input{font:inherit}
 .emo button{height:46px;font-size:26px;border-radius:11px;background:var(--card2)}
 .satir{flex:none;display:flex;align-items:center;justify-content:center;gap:9px;font-size:15px;font-weight:600;min-height:44px;margin-bottom:4px;line-height:1.2}
 .satir button{min-height:38px;padding:0 14px;border-radius:11px;background:var(--card2);font-weight:700;font-size:14px;flex:none}
+.satir .sil{background:var(--kir)}
 .satir .onay{background:var(--tam)}
 .seg.buyuk{margin:4px 0 0;padding:4px;border-radius:14px}.seg.buyuk button{min-height:46px;font-size:16px}
 .acik{margin:10px 4px 14px;min-height:37px}
@@ -86,6 +87,7 @@ input{font:inherit}
 .iz .sk{outline:4px solid #fff;outline-offset:-3px;box-shadow:0 0 0 2px var(--mur);z-index:2}
 .onr{position:absolute;inset:3%;display:flex;border-radius:6px;overflow:hidden;box-shadow:0 0 0 2px var(--mur)}
 .onr i{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:800;font-size:calc(150px/var(--n));line-height:1}
+.onr.e-u i{padding-top:28%}.onr.e-a i{padding-bottom:28%}.onr.e-u i,.onr.e-a i{font-size:calc(120px/var(--n))}
 .onr i+i{font-size:calc(110px/var(--n))}.onr i:has(+i){font-size:calc(110px/var(--n))}
 i.m,.ek.m{background:var(--ml);color:#0f3f91}i.e,.ek.e{background:var(--el);color:#a01450}
 .ek{position:absolute;right:0;bottom:0;min-width:16px;height:16px;border-radius:5px;font-size:11px;font-weight:800;line-height:16px;text-align:center}
