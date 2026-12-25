@@ -28,8 +28,8 @@ input{font:inherit}
 @keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
 
 /* üst çubuk + emojiler */
-.ust{position:relative;flex:none;display:grid;grid-template-columns:44px 44px 1fr 44px 44px;grid-template-areas:"a . t s p";align-items:center;margin-bottom:4px}
-.ust>[data-act=tray]{grid-area:a}.ust .ttl{grid-area:t}.ust .soru{grid-area:s}.ust>[data-act=page]{grid-area:p}
+.ust{position:relative;flex:none;display:grid;grid-template-columns:44px 44px 1fr 44px 44px;grid-template-areas:"a e t s p";align-items:center;margin-bottom:4px}
+.ust .don{grid-area:a;justify-content:flex-start;padding-left:6px}.ust>[data-act=tray]{grid-area:a}.ust .don+[data-act=tray]{grid-area:e}.ust .ttl{grid-area:t}.ust .soru{grid-area:s}.ust>[data-act=page]{grid-area:p}
 .ust .ttl{text-align:center;font-family:Baslik,serif;font-size:20px;white-space:nowrap}
 #sayac{font-size:24px;font-variant-numeric:tabular-nums}
 .ic{width:44px;height:44px;display:flex;align-items:center;justify-content:center;font-size:22px;border-radius:12px}
