@@ -2,7 +2,7 @@
 // Kendi verisi yalnızca "katil" altında durur; diğer oyunların verisine dokunmaz.
 import { firebaseConfig } from "./config.js?v=1";
 import { AV, AV_LBL, DEFAULT_AV, EDITOR_TABS, avatarSVG, normalizeAv } from "./avatar.js?v=1";
-import { BOYUTLAR, ESYA, SEVIYE, acik, in_, vakaAdi, vakaKur, yeniNumara } from "./vaka.js?v=6";
+import { BOYUTLAR, ESYA, SEVIYE, acik, in_, vakaAdi, vakaKur, yeniNumara } from "./vaka.js?v=11";
 import { ikon, planSVG } from "./cizim.js?v=4";
 
 /* ===== Sabitler ===== */

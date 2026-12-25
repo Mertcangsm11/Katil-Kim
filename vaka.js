@@ -276,7 +276,7 @@ export function vakaUret(anahtar, N, bas = 0) {
     const m = mantik(P, ip); if (!m || m.dene > { 6: 0, 7: 1, 8: 3, 9: 5 }[N]) continue;
     const harf = "ABCDEFGH".slice(0, V), kisi = [...harf].map((h) => R.sec(KISI[h])).concat(KURBAN[R.n(KURBAN.length)]).map((x) => { const [ad, c] = x.split(" "); return { ad, c, h: ad[0], av: yuz(R, c) }; });
     const ad = kisi.map((k) => k.ad), [baslik, giris] = mekan.vaka[Math.floor(no / MEKAN.length) % 6];
-    kisi.forEach((k, p) => (k.ip = p === V ? "Kurban. Herkes yerleşince boş kalan son satır ve sütundaydı. Odasında yalnızca katil vardı." : ip[p].map((i) => yazi(P, i, ad)).join(" ")));
+    kisi.forEach((k, p) => (k.ip = p === V ? "Kurban. Boş kalan son satır ve sütundaydı. Odasında ondan başka tam 1 kişi vardı, o da katil." : ip[p].map((i) => yazi(P, i, ad)).join(" ")));
     return { N, P, kisi, coz, katil, V, ip, sira: m.sira, dene: m.dene, deneme, mekan: mekan.ad, baslik, giris: giris.replace("{k}", ad[V]) };
   }
 }
