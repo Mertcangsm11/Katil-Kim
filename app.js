@@ -102,8 +102,10 @@ function makeLocal() {
    katil/oynanan/{id}   : açılmış vakalar, bir daha gelmez
    katil/dosya/{id}     : kapananlar { ts, ms, yan, ipc } ya da { ts, pes }
    katil/tepki/{gün}    : emojiler
-   "Not al" harfleri yalnızca o telefonda durur. */
-const S = { me: null, users: {}, usersLoaded: false, r: null, loaded: false, tek: false, sev: 0, oynanan: null, gecmis: {}, day: null, id: null, v: null, svg: null, page: "oyun", not: {}, geri: [], sec: null, kare: null, mod: "yer", tray: false, sheet: null, draft: null, avTab: "yuz", editNames: false, bot: false, botT: null, unsub: null, unsubReact: null, seenReact: null, busy: false };
+     not: { m: { q5: { k0: 1 } }, e: { … } }  — küçük not harfleri, iki telefonda da görünür
+     x yalnızca elle konan çarpılardır. Otomatik çarpılar kaydedilmez, doğru yerleşenlerden her çizimde hesaplanır;
+     bu yüzden ikisi çakışmaz: karede tek çarpı görünür, kişi kaldırılırsa elle konan çarpı yerinde kalır. */
+const S = { me: null, users: {}, usersLoaded: false, r: null, loaded: false, tek: false, sev: 0, oynanan: null, gecmis: {}, day: null, id: null, v: null, svg: null, page: "oyun", geri: [], sec: null, kare: null, mod: "yer", tray: false, sheet: null, draft: null, avTab: "yuz", editNames: false, bot: false, botT: null, unsub: null, unsubReact: null, seenReact: null, busy: false };
 const name = (id) => S.users?.[id]?.name || DEFAULT_NAMES[id];
 const avOf = (id) => normalizeAv(S.users?.[id]?.av, DEFAULT_AV[id]);
 const avHTML = (id, size, cls = "") => `<span class="av ${cls}">${avatarSVG(avOf(id), size)}</span>`;
@@ -117,9 +119,21 @@ const kesin = (p) => { const a = oneri("m", p); return a != null && a === oneri(
 const kilitli = (p) => !!S.r?.kilit?.["k" + p];
 const kisiler_ = () => S.v.kisi.map((_, p) => p);
 const kesinler = () => kisiler_().filter((p) => kesin(p) != null);
+const tam = (p) => kesin(p) != null && kesin(p) === S.v.coz[p];            // kesinleşti ve doğru: yeşil
+const yanlis = (p) => kesin(p) != null && !tam(p);                         // kesinleşti ama yanlış: kırmızı
+const tamlar = () => kisiler_().filter(tam);
+const oto = (q) => { const N = S.v.N; return tamlar().find((p) => { const x = S.v.coz[p]; return x !== q && (((x / N) | 0) === ((q / N) | 0) || x % N === q % N); }) ?? null; };   // bu kareyi satır ya da sütunuyla kapatan doğru kişi
 const konmus = (p) => kesin(p) != null || oneri(S.me, p) != null;
-const notlar = (q) => (S.not[q] || []).filter((p) => !konmus(p)).sort((a, b) => a - b);   // yerleşen kişinin notları gizlenir, kaldırılırsa geri gelir
-const hepsi = () => kesinler().length === S.v.N;
+const notVar = (id, q, p) => !!S.r?.not?.[id]?.["q" + q]?.["k" + p];
+/* Karede görünecek notlar: { p, k: "m" | "e" | "b" (ikisi de) | "t" (tek telefon) }. Yerleşen kişinin notu gizlenir, kaldırılırsa geri gelir. */
+function notlar(q) {
+  return kisiler_().filter((p) => kesin(p) == null).map((p) => {
+    const l = IDS.filter((id) => notVar(id, q, p) && oneri(id, p) == null);
+    return l.length ? { p, k: S.r.tek ? "t" : l.length > 1 ? "b" : l[0] } : null;
+  }).filter(Boolean);
+}
+const notum = (q) => kisiler_().flatMap((p) => (S.r.tek ? IDS : [S.me]).filter((id) => notVar(id, q, p)).map((id) => `not/${id}/q${q}/k${p}`));
+const hepsi = () => tamlar().length === S.v.N;
 const karede = (q) => ({ k: kisiler_().find((p) => kesin(p) === q) ?? null, m: kisiler_().find((p) => oneri("m", p) === q) ?? null, e: kisiler_().find((p) => oneri("e", p) === q) ?? null });
 function cakisan() {
   const N = S.v.N, l = kesinler(), k = new Set();
@@ -127,21 +141,23 @@ function cakisan() {
   return k;
 }
 
-/* Değişiklik yazma ve geri alma. d: { "o/m/k0": 12, "x/q5": null, "not/7": [..] } */
-const notKey = () => `katil-not-${TEST ? "t-" : ""}${S.id}-${S.me}`;
-function notOku() { try { S.not = JSON.parse(store.getItem(notKey())) || {}; } catch { S.not = {}; } }
+/* Değişiklik yazma ve geri alma. d: { "o/m/k0": 12, "x/q5": null, "not/e/q7/k1": 1 } */
 const oku = (p) => p.split("/").reduce((c, k) => c?.[k], S.r) ?? null;
 function uygula(d) {
-  const u = {};
-  for (const [k, v] of Object.entries(d)) if (k.startsWith("not/")) { if (v?.length) S.not[k.slice(4)] = v; else delete S.not[k.slice(4)]; } else u[k] = v;
-  try { store.setItem(notKey(), JSON.stringify(S.not)); } catch {}
-  if (Object.keys(u).length) db.update(yol(), u).catch(() => toast("Kaydedilemedi, tekrar dene", 3000));
+  if (Object.keys(d).length) db.update(yol(), d).catch(() => toast("Kaydedilemedi, tekrar dene", 3000));
   tazele();
 }
 function hamle(d) {
-  const once = {}; for (const k in d) once[k] = k.startsWith("not/") ? S.not[k.slice(4)] || null : oku(k);
-  if (Object.keys(d).every((k) => JSON.stringify(d[k] ?? null) === JSON.stringify(once[k]))) return;
+  const once = {}; for (const k in d) once[k] = oku(k);
+  if (Object.keys(d).every((k) => (d[k] ?? null) === once[k])) return tazele();
   S.geri.push(once); if (S.geri.length > 60) S.geri.shift(); uygula(d);
+}
+/* Eski sürümde yalnızca telefonda duran notları ortak kayda bir kez taşır */
+function notTasi() {
+  const k = `katil-not-${TEST ? "t-" : ""}${S.id}-${S.me}`; let e; try { e = JSON.parse(store.getItem(k)); store.removeItem(k); } catch {}
+  if (!e || !S.me) return; const d = {};
+  for (const q in e) for (const p of e[q] || []) d[`not/${S.me}/q${q}/k${p}`] = 1;
+  if (Object.keys(d).length) db.update(yol(), d).catch(() => {});
 }
 
 /* ===== Görünümler ===== */
@@ -177,7 +193,7 @@ function gecmisKart() {
 const yeniKart = () => `<div class="seg sev">${[0, ...BOYUTLAR].map((n) => `<button data-act="sev" data-n="${n}" class="${S.sev === n ? "on" : ""}">${n ? SEVIYE[n] : "Karışık"}</button>`).join("")}</div>
   <button class="btn" data-act="yeni">Yeni vaka</button>`;
 const bitirNot = "Çözüm gösterilmez, bu vaka bir daha gelmez.";
-const viewAra = () => `${ust("Katil Kim?")}<div class="dosya"><div class="dt">Yarım kalan dosya</div><h1>${S.v.baslik}</h1><p>${S.v.mekan}, ${SEVIYE[S.v.N]}. ${kesinler().length}/${S.v.N} kişi yerleşti, süre ${dk(gecen())}.</p></div>
+const viewAra = () => `${ust("Katil Kim?")}<div class="dosya"><div class="dt">Yarım kalan dosya</div><h1>${S.v.baslik}</h1><p>${S.v.mekan}, ${SEVIYE[S.v.N]}. ${tamlar().length}/${S.v.N} kişi doğru yerde, süre ${dk(gecen())}.</p></div>
   <button class="btn" data-act="devam">Devam et</button><button class="btn ghost" data-act="sheet" data-s="bitir">Vakayı bitir</button>${gecmisKart()}`;
 const viewBos = () => `${ust("Katil Kim?")}<div class="dosya"><h1>Yeni bir dosya açın</h1><p>Her seferinde rastgele bir vaka gelir. Açtığınız vaka bir daha karşınıza çıkmaz.</p></div>${yeniKart()}${gecmisKart()}`;
 function viewKapak() {
@@ -190,67 +206,71 @@ function viewKapak() {
   <button class="btn" data-act="basla">Dosyayı aç</button><button class="btn ghost" data-act="birak">Başka vaka seç</button>`;
 }
 const MOD = [["yer", "Yerleştir"], ["not", "Not al"], ["x", "Çarpı"]];
+/* Her karede tek bir şey çizilir; öncelik: kesinleşen kişi > öneri > çarpı (otomatik ya da elle) > notlar */
+let cizili = new Set();
 function hucreler(coz) {
-  const v = S.v, N = v.N, yer = {}; let ck = new Set();
-  if (coz) v.coz.forEach((q, p) => (yer[q] = p)); else { kesinler().forEach((p) => (yer[kesin(p)] = p)); ck = cakisan(); }
-  const sat = new Set(Object.keys(yer).map((q) => (q / N) | 0)), sut = new Set(Object.keys(yer).map((q) => q % N)); let h = "";
+  const v = S.v, N = v.N, yer = {}, simdi = new Set(); let h = "";
+  if (coz) v.coz.forEach((q, p) => (yer[q] = p)); else kesinler().forEach((p) => (yer[kesin(p)] = p));
   for (let q = 0; q < N * N; q++) {
-    const p = yer[q]; let ic = "", c = "";
+    const p = yer[q], et = S.svg.etiket[q] || ""; let ic = "", c = "";
     if (p != null) {
-      c = coz ? (p === v.katil ? "kat" : p === v.V ? "kurb" : "") : ck.has(p) ? "kes ck" : "kes";
-      ic = `<span class="jt ${p === v.V ? "kur" : ""}">${kisiAv(p, 60)}<b>${v.kisi[p].h}</b></span>`;
-      if (!coz) for (const id of IDS) { const x = karede(q)[id]; if (x != null && x !== p) ic += `<span class="ek ${id}">${v.kisi[x].h}</span>`; }
+      const yeni = !coz && !cizili.has(p + ":" + q); if (!coz) simdi.add(p + ":" + q);
+      c = coz ? (p === v.katil ? "kat" : p === v.V ? "kurb" : "") : tam(p) ? "kes" : "kes yan";
+      ic = `<span class="jt ${p === v.V ? "kur" : ""} ${yeni ? "yeni" : ""}">${kisiAv(p, 60)}<b>${v.kisi[p].h}</b></span>`;
     } else if (!coz && acik(v.P, q)) {
-      if (sat.has((q / N) | 0) || sut.has(q % N)) c = "kp";
-      const o = karede(q), on = IDS.filter((id) => o[id] != null);
-      if (on.length) ic = `<span class="onr e-${S.svg.etiket[q] || ""}">${on.map((id) => `<i class="${id}">${v.kisi[o[id]].h}</i>`).join("")}</span>`;
-      else if (S.r?.x?.["q" + q]) ic = `<span class="xx e-${S.svg.etiket[q] || ""}"></span>`;
-      else if (notlar(q).length) ic = `<span class="nt e-${S.svg.etiket[q] || ""}">${notlar(q).map((p) => `<i>${v.kisi[p].h}</i>`).join("")}</span>`;
+      const o = karede(q), on = IDS.filter((id) => o[id] != null), ot = oto(q) != null, n = notlar(q);
+      if (ot) c = "kp";
+      if (on.length) ic = `<span class="onr e-${et}">${on.map((id) => `<i class="${id}">${v.kisi[o[id]].h}</i>`).join("")}</span>`;
+      else if (ot || S.r?.x?.["q" + q]) ic = `<span class="xx e-${et}"></span>`;
+      else if (n.length) ic = `<span class="nt e-${et} ${n.length > 4 ? "cok" : ""}">${n.map((x) => `<i class="${x.k}">${v.kisi[x.p].h}</i>`).join("")}</span>`;
     }
     if (!coz && S.kare === q) c += " sk";
     h += `<div class="${c}" data-q="${q}">${ic}</div>`;
   }
+  if (!coz) cizili = simdi;
   return h;
 }
 const tahta = (coz) => `<div class="tahta ${coz ? "coz" : ""}" style="--n:${S.v.N};--pay:${(10 / (S.v.N * 100 + 20)) * 100}%">${S.svg.alt}<div class="iz" ${coz ? "" : 'id="iz"'}>${hucreler(coz)}</div>${S.svg.ust}</div>`;
 function kisiler() {
   const v = S.v;
   return v.kisi.map((k, p) => {
-    const ks = kesin(p) != null, et = ks ? `<i class="t">✓</i>` : S.r.tek ? "" : IDS.filter((id) => oneri(id, p) != null).map((id) => `<i class="${id}"></i>`).join("");
-    return `<button class="ks ${S.sec === p ? "on" : ""} ${ks ? "tm" : ""} ${p === v.V ? "kur" : ""}" data-act="kisi" data-id="${p}">
+    const ks = tam(p), yl = yanlis(p), et = ks ? `<i class="t">✓</i>` : yl ? `<i class="t y">✕</i>` : S.r.tek ? "" : IDS.filter((id) => oneri(id, p) != null).map((id) => `<i class="${id}"></i>`).join("");
+    return `<button class="ks ${S.sec === p ? "on" : ""} ${ks ? "tm" : yl ? "yl" : ""} ${p === v.V ? "kur" : ""}" data-act="kisi" data-id="${p}">
     <span class="yz">${kisiAv(p, 34)}</span><span class="mt"><b>${k.ad}</b>${k.ip}</span><span class="et">${et}</span></button>`;
   }).join("");
 }
 /* Seçili karede ya da seçili kişide kaldırabileceğim şey: { d: değişiklik, ad: ekranda yazacak } ya da null */
 function kalkacak() {
-  const v = S.v, kim = S.r.tek ? IDS : [S.me], cek = (p) => Object.fromEntries(kim.map((id) => [`o/${id}/k${p}`, null]));
+  const v = S.v, cek = (p) => Object.fromEntries((S.r.tek || yanlis(p) ? IDS : [S.me]).map((id) => [`o/${id}/k${p}`, null]));
   if (S.kare != null) {
     const q = S.kare, p = karede(q)[S.me];
     if (p != null) return kilitli(p) ? null : { d: cek(p), ad: v.kisi[p].ad };
     if (karede(q)[other(S.me)] != null) return null;
+    if (oto(q) != null) return null;
     if (S.r.x?.["q" + q]) return { d: { ["x/q" + q]: null }, ad: "Çarpı" };
-    if (notlar(q).length) return { d: { ["not/" + q]: S.not[q].filter(konmus) }, ad: "Notların" };
+    const n = notum(q); if (n.length) return { d: Object.fromEntries(n.map((k) => [k, null])), ad: S.r.tek ? "Notlar" : "Notların" };
     return null;
   }
   const p = S.sec; return p != null && oneri(S.me, p) != null && !kilitli(p) ? { d: cek(p), ad: v.kisi[p].ad } : null;
 }
 /* Tahtanın üstündeki satır: seçili kareye ya da araca göre ne yapılabileceğini söyler */
 function satir() {
-  const v = S.v, op = other(S.me), n = kesinler().length, kal = kalkacak(), sil = kal ? `<button class="sil" data-act="kaldir">Kaldır</button>` : "";
+  const v = S.v, op = other(S.me), n = tamlar().length, y = kesinler().length - n, kal = kalkacak(), sil = kal ? `<button class="sil" data-act="kaldir">Kaldır</button>` : "";
   if (S.kare != null) {
     const o = karede(S.kare), ben = o[S.me], ob = o[op];
-    if (o.k != null) return `<span>${v.kisi[o.k].ad} burada${kilitli(o.k) ? ", ipucuyla yerleşti" : ""}</span>${sil}`;
+    if (o.k != null) return `<span>${yanlis(o.k) ? `${v.kisi[o.k].ad} burada değil` : `${v.kisi[o.k].ad} burada${kilitli(o.k) ? ", ipucuyla yerleşti" : ""}`}</span>${sil}`;
     if (ob != null && ben == null) return `${avHTML(op, 28)}<span>${esc(name(op))}: ${v.kisi[ob].ad} burada</span><button class="onay" data-act="onayla">Bence de</button>`;
     if (ben != null) return `<span>Önerin: ${v.kisi[ben].ad}${ob != null ? `, ${esc(name(op))}: ${v.kisi[ob].ad}` : ""}</span>${sil}`;
-    if (kal) return `<span>${kal.ad === "Çarpı" ? "Burayı çarpıladınız" : "Burada notların var"}</span>${sil}`;
+    const ot = oto(S.kare); if (ot != null) return `<span>Burada kimse olamaz, ${v.kisi[ot].ad} bu ${((v.coz[ot] / v.N) | 0) === ((S.kare / v.N) | 0) ? "satırda" : "sütunda"}</span>`;
+    if (kal) return `<span>${kal.ad === "Çarpı" ? "Burayı çarpıladınız" : "Burada not var"}</span>${sil}`;
     return `<span>Bu karede kim vardı? Aşağıdan seç</span>`;
   }
   if (S.mod === "x") return `<span>Kimsenin olamayacağı karelere dokun</span>`;
   if (S.mod === "not") return `<span>${S.sec != null ? konmus(S.sec) ? `${v.kisi[S.sec].ad} zaten yerleşti, başka birini seç` : `${v.kisi[S.sec].ad} nerelerde olabilir? Karelere dokun` : "Aşağıdan bir kişi seç"}</span>`;
-  if (S.sec != null) return `<span>${v.kisi[S.sec].ad} ${kesin(S.sec) != null ? "yerleşti" : "neredeydi? Kareye dokun"}</span>${sil}`;
+  if (S.sec != null) return `<span>${v.kisi[S.sec].ad} ${tam(S.sec) ? "doğru yerde" : yanlis(S.sec) ? "yanlış yerde" : "neredeydi? Kareye dokun"}</span>${sil}`;
   const bek = S.r.tek ? 0 : kisiler_().filter((p) => oneri(op, p) != null && kesin(p) == null).length;
   if (bek) return `${avHTML(op, 28)}<span>${esc(name(op))} ${bek} kişi için öneri yaptı</span>`;
-  return `<span>${n}/${v.N} kişi yerleşti</span>`;
+  return `<span>${n}/${v.N} kişi doğru yerde${y ? `, ${y} yanlış` : ""}</span>`;
 }
 function sucla() {
   if (!hepsi()) return "";
@@ -282,8 +302,8 @@ function sheetHTML() {
     return `<h2>Nasıl oynanır</h2><ol class="kural"><li>Herkesi plandaki bir kareye yerleştir. Her satırda ve her sütunda yalnızca bir kişi olabilir.</li><li>Her şüphelinin ifadesi doğrudur ve yerini daraltır.</li><li>Kurbanın ifadesi yoktur. Şüphelilerin hepsi yerleşince boş kalan tek satır ve sütunun kesiştiği kareye konur.</li><li>Kurbanın odasında tek bir kişi daha vardır. O kişi katildir.</li></ol>
     <h3>Üzerine kişi konur</h3>${g(t.filter((x) => ESYA[x].ust))}<h3>Üzerine kişi konmaz</h3>${g(t.filter((x) => !ESYA[x].ust))}
     <h3>İfadeleri okurken</h3><ul class="kural"><li>"Yanında": aynı odada, üst, alt, sağ ya da soldaki kare. Çapraz sayılmaz, duvarın öbür tarafı da sayılmaz.</li><li>"Odanın köşesinde": odanın dört köşe karesinden biri. O karede sandalye, yatak ya da halı varsa yine köşe sayılır ve oraya kişi konabilir.</li><li>"Pencere önünde": duvarında mavi pencere olan kare.</li><li>"Tek kişiydi" ve "yalnızdı" derken kurban da kişi sayılır.</li></ul>
-    <h3>Araçlar</h3><ul class="kural"><li>Yerleştir: kareye dokunup kişiyi seç ya da önce kişiye, sonra kareye dokun.</li><li>Not al: kişiyi seç, olabileceği karelere dokun. Küçük harfi düşer, notlarını yalnızca sen görürsün. Kişiyi yerleştirince notları silinir, kaldırırsan geri gelir.</li><li>Çarpı: kimsenin olamayacağını anladığın kareleri işaretler. Yalnızca hatırlatmadır, sonucu etkilemez. Parmağını sürükleyebilirsin, çarpıları ikiniz de görürsünüz.</li><li>Kaldırmak için: Yerleştir açıkken kareye dokun, üstte çıkan Kaldır'a bas. Yerleşmiş kişiye aşağıdan dokunarak da kaldırabilirsin.</li><li>Geri al oku: son hamleden başlayarak her basışta bir hamle geri gider.</li></ul>
-    <h3>Ara vermek</h3><p>Sol üstteki oka bas. Ara verince süre durur, vaka ana ekranda sizi bekler.</p><h3>Ayrı ayrı oynarken</h3><div class="renk"><span><i class="m">A</i>${esc(name("m"))} öneriyor</span><span><i class="e">A</i>${esc(name("e"))} öneriyor</span><span><i class="t">A</i>Ortak karar, kesinleşti</span></div><p>Biriniz öneri yapar, öbürü aynı kişiyi aynı kareye koyarsa kesinleşir. Biriniz vazgeçerse yeniden öneriye döner. Katili de birlikte seçersiniz.</p>${ka}`;
+    <h3>Araçlar</h3><ul class="kural"><li>Yerleştir: kareye dokunup kişiyi seç ya da önce kişiye, sonra kareye dokun.</li><li>Not al: kişiyi seç, olabileceği karelere dokun. Küçük harfi düşer. Ayrı ayrı oynarken notları ikiniz de görürsünüz: ${esc(name("m"))} mavi, ${esc(name("e"))} pembe. Kişiyi yerleştirince notları silinir, kaldırırsan geri gelir.</li><li>Çarpı: kimsenin olamayacağını anladığın kareleri işaretler. Doğru yerleşen kişinin satırı ve sütunu kendiliğinden çarpılanır. Parmağını sürükleyebilirsin, çarpıları ikiniz de görürsünüz.</li><li>Kaldırmak için: Yerleştir açıkken kareye dokun, üstte çıkan Kaldır'a bas. Yerleşmiş kişiye aşağıdan dokunarak da kaldırabilirsin.</li><li>Geri al oku: son hamleden başlayarak her basışta bir hamle geri gider.</li></ul>
+    <h3>Ara vermek</h3><p>Sol üstteki oka bas. Ara verince süre durur, vaka ana ekranda sizi bekler.</p><h3>Ayrı ayrı oynarken</h3><div class="renk"><span><i class="m">A</i>${esc(name("m"))} öneriyor</span><span><i class="e">A</i>${esc(name("e"))} öneriyor</span><span><i class="t">A</i>Ortak karar, doğru yer</span><span><i class="t y">A</i>Ortak karar, yanlış yer</span></div><p>Biriniz öneri yapar, öbürü aynı kişiyi aynı kareye koyarsa kesinleşir. Biriniz vazgeçerse yeniden öneriye döner. Katili de birlikte seçersiniz.</p>${ka}`;
   }
   if (S.sheet === "ipucu") return `<h2>İpucu</h2><p>Bir kişi doğru karesine yerleşir ve orada kalır.</p><button class="btn" data-act="ipucu">İpucu al</button>${ka}`;
   if (S.sheet === "cik") return `<h2>Oyundan çık</h2><p>Ara verirseniz süre durur, ikiniz de ana ekrana dönersiniz ve sonra kaldığınız yerden sürdürürsünüz.</p><button class="btn" data-act="ara">Ara ver, ana ekrana dön</button>
@@ -369,11 +389,13 @@ function koy(p, q) {
   const v = S.v;
   if (kilitli(p)) return toast("İpucuyla yerleşti, yeri kesin");
   const ks = karede(q).k; if (ks != null && ks !== p && kilitli(ks)) return toast("Bu kare ipucuyla doldu");
+  const ot = oto(q), geriCek = (S.r.tek ? IDS : [S.me]).every((id) => oneri(id, p) === q);
+  if (ot != null && ot !== p && !geriCek) { S.sec = S.kare = null; tazele(); return toast(`Burada olamaz, ${v.kisi[ot].ad} aynı satırda ya da sütunda`, 2600); }
   const d = {}, kim = S.r.tek ? IDS : [S.me], cek = kim.every((id) => oneri(id, p) === q);
   for (const id of kim) { for (const x of kisiler_()) if (x !== p && oneri(id, x) === q) d[`o/${id}/k${x}`] = null; d[`o/${id}/k${p}`] = cek ? null : q; }
   if (S.r.x?.["q" + q]) d["x/q" + q] = null;
   S.sec = S.kare = null; hamle(d);
-  if (!cek && kesin(p) != null) { if (cakisan().has(p)) toast("Aynı satırda ya da sütunda iki kişi var", 2600); else if (!S.r.tek) toast(`Ortak karar: ${v.kisi[p].ad} burada`); }
+  if (!cek && kesin(p) != null) toast(tam(p) ? `Doğru! ${v.kisi[p].ad} burada` : `Yanlış, ${v.kisi[p].ad} burada değil`, 2200);
 }
 function dokun(q) {
   const v = S.v;
@@ -381,11 +403,16 @@ function dokun(q) {
   if (S.mod === "yer") { if (S.sec != null) return koy(S.sec, q); S.kare = S.kare === q ? null : q; return tazele(); }
   if (S.sec == null) return toast("Önce aşağıdan bir kişi seç");
   if (konmus(S.sec)) return toast(`${v.kisi[S.sec].ad} zaten yerleşti`);
-  const l = new Set(S.not[q] || []); l.has(S.sec) ? l.delete(S.sec) : l.add(S.sec); hamle({ ["not/" + q]: l.size ? [...l] : null });
+  if (oto(q) != null || karede(q).k != null) return toast("Burada olamaz, bu satır ya da sütun dolu");
+  if (IDS.some((id) => karede(q)[id] != null)) return toast("Bu karede öneri var");
+  const kim = S.r.tek ? IDS : [S.me], var_ = kim.filter((id) => notVar(id, q, S.sec)), d = {};
+  if (var_.length && !oku("x/q" + q)) for (const id of var_) d[`not/${id}/q${q}/k${S.sec}`] = null; else d[`not/${S.me}/q${q}/k${S.sec}`] = 1;
+  if (oku("x/q" + q)) d["x/q" + q] = null;                     // çarpılı kareye not düşülürse çarpı kalkar
+  hamle(d);
 }
 const kareBul = (ev) => { const e = document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.("#iz [data-q]"); return e ? Number(e.dataset.q) : null; };
 function ele(q) {
-  if (q == null || !acik(S.v.P, q) || karede(q).k != null) return;
+  if (q == null || !acik(S.v.P, q) || Object.values(karede(q)).some((x) => x != null) || oto(q) != null) return;   // dolu, önerili ya da otomatik çarpılı kareye dokunma
   const k = "x/q" + q; if (k in sur.d || !!oku(k) === sur.ekle) return;
   sur.d[k] = sur.ekle ? 1 : null; $(`#iz [data-q="${q}"]`).innerHTML = sur.ekle ? `<span class="xx e-${S.svg.etiket[q] || ""}"></span>` : "";
 }
@@ -393,6 +420,7 @@ document.addEventListener("pointerdown", (ev) => {
   if (!oynuyor() || !ev.target.closest("#iz")) return;
   const q = kareBul(ev); if (q == null) return; ev.preventDefault();
   if (S.mod !== "x") return dokun(q);
+  if (oto(q) != null && acik(S.v.P, q)) toast("Bu kare zaten otomatik çarpılı");
   sur = { ekle: !oku("x/q" + q), d: {} }; ele(q);
 });
 document.addEventListener("pointermove", (ev) => { if (sur) ele(kareBul(ev)); });
@@ -428,7 +456,7 @@ async function bitir() {
 }
 const artir = (k) => db.tx(yol(k), (c) => (c || 0) + 1);
 async function ipucu() {
-  if (S.busy) return; const v = S.v, p = v.sira.find((p) => kesin(p) !== v.coz[p]);
+  if (S.busy) return; const v = S.v, p = v.sira.find(yanlis) ?? v.sira.find((p) => !tam(p));
   if (p == null) { sheet(null); return toast("Herkes doğru yerde, katili açıkla"); }
   S.busy = true;
   try {
@@ -461,13 +489,13 @@ async function pes() {
 function onOyun(v) {
   if (v && !v.id) v = null;
   const yeniMi = (v?.id || null) !== S.id, once = S.loaded && !yeniMi ? S.r : undefined; S.r = v; S.loaded = true;
-  if (yeniMi) vakaAc(v?.id || null);
+  if (yeniMi) { vakaAc(v?.id || null); if (v?.bas && S.me) notTasi(); }
   if (!S.usersLoaded) return;
   if (once !== undefined && !once?.bit && v?.bit) { sheet(null); setTimeout(() => ["🔍", "⚖️", "👏"].forEach((e) => floatEmoji(e))); }
   if (once !== undefined && (!once?.pes && v?.pes || !once?.ara && v?.ara)) sheet(null);
   if (once?.bas && (v?.yan || 0) > (once.yan || 0)) {
     sheet(null); const f = document.createElement("div"); f.className = "kirmizi"; $("#fx").appendChild(f); setTimeout(() => f.remove(), 700);
-    toast("Olmadı. Bir ifadeyle uyuşmayan yer var", 3200);
+    toast("Olmadı, katil o değil", 3200);
   }
   const vardi = last; if (sur) return; render(yeniMi); if (vardi !== last || yeniMi) scrollTo(0, 0); runBot();
 }
@@ -506,7 +534,7 @@ function onReact(r) {
 document.addEventListener("click", async (ev) => {
   const b = ev.target.closest("[data-act]"); if (!b || b.tagName === "FORM") return;
   switch (b.dataset.act) {
-    case "pick": S.me = b.dataset.id; store.setItem(ME_KEY, S.me); S.draft = null; notOku(); render(true); break;
+    case "pick": S.me = b.dataset.id; store.setItem(ME_KEY, S.me); S.draft = null; if (S.r?.bas) notTasi(); render(true); break;
     case "tray": S.tray = !S.tray; $(".emo")?.classList.toggle("open", S.tray); b.setAttribute("aria-expanded", S.tray); break;
     case "react": sendReact(b.dataset.e); break;
     case "page": S.page = b.dataset.p; S.draft = null; render(true); scrollTo(0, 0); break;
@@ -566,7 +594,7 @@ document.addEventListener("input", (ev) => { if (ev.target.id === "nm" && S.draf
 /* ===== Başlangıç ===== */
 function vakaAc(id) {   // açık dosya değişti: vakayı numarasından kur
   S.id = id; S.v = id ? vakaKur(id) : null; S.svg = S.v ? planSVG(S.v.P) : null;
-  S.mod = "yer"; S.sec = S.kare = null; S.geri = []; sheet(null); sur = null; if (S.me) notOku();
+  S.mod = "yer"; S.sec = S.kare = null; S.geri = []; sheet(null); sur = null;
 }
 function gunKur() {     // emojiler güne göre tutulur, eskiler silinir
   S.day = dayOf(now()); const day = S.day; S.unsubReact?.(); S.seenReact = null;

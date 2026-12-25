@@ -75,14 +75,15 @@ input{font:inherit}
 .iz{position:absolute;inset:var(--pay);display:grid;grid-template:repeat(var(--n),minmax(0,1fr))/repeat(var(--n),minmax(0,1fr))}
 .iz>div{position:relative;min-width:0;min-height:0}
 .iz .kp{background:#26302d5c}
-.jt{position:absolute;inset:10%;border-radius:50%;box-shadow:0 0 0 2px #fff;background:var(--mur);animation:kon .18s ease-out}
+.jt{position:absolute;inset:10%;border-radius:50%;box-shadow:0 0 0 2px #fff;background:var(--mur);}
+.jt.yeni{animation:kon .18s ease-out}
 .coz .jt{animation:none}
 @keyframes kon{from{transform:scale(1.3);opacity:.4}}
 .jt svg{display:block;width:100%;height:100%;border-radius:50%}
 .jt b{position:absolute;right:-12%;top:28%;min-width:17px;height:17px;padding:0 3px;border-radius:6px;background:var(--mur);color:#fff;font-size:12px;line-height:17px;text-align:center}
 .jt.kur svg{filter:grayscale(1)}
 .iz .kes{background:var(--tam)}
-.iz .ck{background:var(--kir)}.iz .ck .jt{animation:sal .3s}
+.iz .yan{background:var(--kir)}.iz .yan .jt.yeni{animation:sal .3s}
 .iz .kat{background:var(--kir)}.iz .kurb{background:var(--mur)}
 .iz .sk{outline:4px solid #fff;outline-offset:-3px;box-shadow:0 0 0 2px var(--mur);z-index:2}
 .onr{position:absolute;inset:3%;display:flex;border-radius:6px;overflow:hidden;box-shadow:0 0 0 2px var(--mur)}
@@ -97,7 +98,9 @@ i.m,.ek.m{background:var(--ml);color:#0f3f91}i.e,.ek.e{background:var(--el);colo
 .nt i{font-style:normal;font-weight:800;font-size:min(3.1vw,13px);line-height:1.15;color:#fff;background:var(--mur);border-radius:3px;padding:0 2px}
 .xx{position:absolute;inset:26%;background:linear-gradient(45deg,transparent 43%,var(--kir) 43% 57%,transparent 57%),linear-gradient(-45deg,transparent 43%,var(--kir) 43% 57%,transparent 57%)}
 
-.nt.e-u{top:33%}.nt.e-a{bottom:33%}.xx.e-u{inset:38% 26% 14%}.xx.e-a{inset:14% 26% 38%}
+.nt{overflow:hidden}.nt.cok{gap:1px}.nt.cok i{font-size:min(2.3vw,9.5px);padding:0 1.5px}
+.nt i.m{background:#1f62d0;color:#fff}.nt i.e{background:#e0508c;color:#fff}.nt i.b{background:linear-gradient(90deg,#1f62d0 50%,#e0508c 50%);color:#fff}
+.nt.e-u{top:41%}.nt.e-a{bottom:41%}.xx.e-u{inset:38% 26% 14%}.xx.e-a{inset:14% 26% 38%}
 
 /* araçlar */
 .alet{flex:none;display:flex;gap:6px;margin:8px 0}
@@ -111,7 +114,8 @@ i.m,.ek.m{background:var(--ml);color:#0f3f91}i.e,.ek.e{background:var(--el);colo
 .ks .yz{margin:2px}
 .ks .mt{font-size:13px;line-height:1.3;min-width:0}
 .ks b{display:block;font-size:14px;color:var(--mur);padding-right:30px}
-.ks{position:relative}.et{position:absolute;right:7px;top:7px;display:flex;gap:3px}.et i{width:13px;height:13px;border-radius:4px;font-style:normal}.et .t{width:17px;height:17px;border-radius:50%;background:var(--tam);color:#fff;font-size:11px;font-weight:800;line-height:17px;text-align:center}.et .m{background:#6aa9ff}.et .e{background:#ff83b4}
+.ks{position:relative}.et{position:absolute;right:7px;top:7px;display:flex;gap:3px}.et i{width:13px;height:13px;border-radius:4px;font-style:normal}.et .t{width:17px;height:17px;border-radius:50%;background:var(--tam);color:#fff;font-size:11px;font-weight:800;line-height:17px;text-align:center}.et .t.y,.renk .t.y{background:var(--kir)}.ks.yl{box-shadow:inset 0 0 0 3px var(--kir)}
+.et .m{background:#6aa9ff}.et .e{background:#ff83b4}
 .ks.on,.ks.on.tm{background:var(--kir);color:#fff}.ks.on b{color:#fff}.ks.on .yz{box-shadow:0 0 0 3px #fff}
 .ks.tm{background:#c9c7b4}
 .ks.tm:not(.on) .mt{opacity:.78}
@@ -174,4 +178,4 @@ i.m,.ek.m{background:var(--ml);color:#0f3f91}i.e,.ek.e{background:var(--el);colo
 .toast{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 58px);transform:translateX(-50%);width:max-content;max-width:88vw;text-align:center;background:#fff;color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:700;font-size:15px;box-shadow:0 6px 20px #0007;animation:toast 2.2s forwards}
 @keyframes toast{0%{opacity:0}8%,85%{opacity:1}100%{opacity:0}}
 .conn{position:fixed;top:calc(env(safe-area-inset-top) + 6px);left:50%;transform:translateX(-50%);background:var(--bad);padding:6px 12px;border-radius:99px;font-size:12px;font-weight:700;z-index:45;white-space:nowrap}
-@media (prefers-reduced-motion:reduce){.pulse,.jt,.pan,.ck .jt{animation:none}}
+@media (prefers-reduced-motion:reduce){.pulse,.jt,.pan,.yan .jt.yeni,.jt.yeni{animation:none}}
