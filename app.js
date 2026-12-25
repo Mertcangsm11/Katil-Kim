@@ -2,7 +2,7 @@
 // Kendi verisi yalnızca "katil" altında durur; diğer oyunların verisine dokunmaz.
 import { firebaseConfig } from "./config.js?v=1";
 import { AV, AV_LBL, DEFAULT_AV, EDITOR_TABS, avatarSVG, normalizeAv } from "./avatar.js?v=1";
-import { BOYUTLAR, ESYA, SEVIYE, acik, in_, vakaAdi, vakaKur, yeniNumara } from "./vaka.js?v=2";
+import { BOYUTLAR, ESYA, SEVIYE, acik, in_, vakaAdi, vakaKur, yeniNumara } from "./vaka.js?v=6";
 import { ikon, planSVG } from "./cizim.js?v=4";
 
 /* ===== Sabitler ===== */
@@ -273,7 +273,7 @@ function sheetHTML() {
   const v = S.v, ka = `<button class="btn ghost" data-act="kapat">Kapat</button>`;
   if (S.sheet === "nasil") {
     const t = v ? [...new Set(v.P.nesne.map((n) => n.tip))] : Object.keys(ESYA), g = (l) => `<div class="lej">${l.map((x) => `<span>${ikon(x, 38)}${ESYA[x].ad}</span>`).join("")}</div>`;
-    return `<h2>Nasıl oynanır</h2><ol class="kural"><li>Herkesi plandaki bir kareye yerleştir. Her satırda ve her sütunda yalnızca bir kişi olabilir.</li><li>Her şüphelinin ifadesi doğrudur ve yerini daraltır.</li><li>Kurbanın odasında tek bir kişi daha vardır. O kişi katildir.</li></ol>
+    return `<h2>Nasıl oynanır</h2><ol class="kural"><li>Herkesi plandaki bir kareye yerleştir. Her satırda ve her sütunda yalnızca bir kişi olabilir.</li><li>Her şüphelinin ifadesi doğrudur ve yerini daraltır.</li><li>Kurbanın ifadesi yoktur. Şüphelilerin hepsi yerleşince boş kalan tek satır ve sütunun kesiştiği kareye konur.</li><li>Kurbanın odasında tek bir kişi daha vardır. O kişi katildir.</li></ol>
     <h3>Üzerine kişi konur</h3>${g(t.filter((x) => ESYA[x].ust))}<h3>Üzerine kişi konmaz</h3>${g(t.filter((x) => !ESYA[x].ust))}
     <h3>İfadeleri okurken</h3><ul class="kural"><li>"Yanında": aynı odada, üst, alt, sağ ya da soldaki kare. Çapraz sayılmaz, duvarın öbür tarafı da sayılmaz.</li><li>"Pencere önünde": duvarında mavi pencere olan kare.</li><li>"Tek kişiydi" ve "yalnızdı" derken kurban da kişi sayılır.</li></ul>
     <h3>Araçlar</h3><ul class="kural"><li>Yerleştir: kareye dokunup kişiyi seç ya da önce kişiye, sonra kareye dokun.</li><li>Not al: kişiyi seç, olabileceği karelere dokun. Küçük harfi düşer, notlarını yalnızca sen görürsün.</li><li>Çarpı: kimsenin olamayacağını anladığın kareleri işaretler. Yalnızca hatırlatmadır, sonucu etkilemez. Parmağını sürükleyebilirsin, çarpıları ikiniz de görürsünüz.</li><li>Kaldırmak için: Yerleştir açıkken kareye dokun, üstte çıkan Kaldır'a bas. Yerleşmiş kişiye aşağıdan dokunarak da kaldırabilirsin.</li><li>Geri al oku: son hamleden başlayarak her basışta bir hamle geri gider.</li></ul>

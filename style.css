@@ -110,7 +110,7 @@ i.m,.ek.m{background:var(--ml);color:#0f3f91}i.e,.ek.e{background:var(--el);colo
 .ks .mt{font-size:13px;line-height:1.3;min-width:0}
 .ks b{display:block;font-size:14px;color:var(--mur);padding-right:30px}
 .ks{position:relative}.et{position:absolute;right:7px;top:7px;display:flex;gap:3px}.et i{width:13px;height:13px;border-radius:4px;font-style:normal}.et .t{width:17px;height:17px;border-radius:50%;background:var(--tam);color:#fff;font-size:11px;font-weight:800;line-height:17px;text-align:center}.et .m{background:#6aa9ff}.et .e{background:#ff83b4}
-.ks.on{box-shadow:inset 0 0 0 3px var(--mur)}
+.ks.on,.ks.on.tm{background:var(--kir);color:#fff}.ks.on b{color:#fff}.ks.on .yz{box-shadow:0 0 0 3px #fff}
 .ks.tm{background:#c9c7b4}
 .ks.tm:not(.on) .mt{opacity:.78}
 .ks.kur .yz{filter:grayscale(1)}
