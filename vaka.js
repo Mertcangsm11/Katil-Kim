@@ -68,6 +68,18 @@ function yuz(R, c) {
 const sonUnlu = (s) => [...s.toLocaleLowerCase("tr")].filter((h) => "aeıioöuü".includes(h)).pop();
 export function in_(ad) { const u = sonUnlu(ad), e = "aı".includes(u) ? "ın" : "ei".includes(u) ? "in" : "ou".includes(u) ? "un" : "ün"; return ad + "'" + ("aeıioöuü".includes(ad.at(-1)) ? "n" : "") + e; }
 
+const unluBiter = (ad) => "aeıioöuü".includes(ad.toLocaleLowerCase("tr").at(-1));
+export function e_(ad) { const e = "aıou".includes(sonUnlu(ad)) ? "a" : "e"; return ad + "'" + (unluBiter(ad) ? "y" : "") + e; }
+export function i_(ad) { const u = sonUnlu(ad), e = "aı".includes(u) ? "ı" : "ei".includes(u) ? "i" : "ou".includes(u) ? "u" : "ü"; return ad + "'" + (unluBiter(ad) ? "y" : "") + e; }
+/* Oda adından "nerede" hâli: Mutfak → Mutfaktaydı, Yatak odası → Yatak odasındaydı. Emin olunamayan adlarda eksiz yazılır. */
+export function nerede(ad) {
+  const a = ad.toLocaleLowerCase("tr"), son = a.at(-1), u = sonUnlu(a.split(" ").at(-1)); if (!u || !/\p{L}/u.test(son)) return "Bulunduğu yer: " + ad;
+  const kelime = a.split(" "), sn = kelime.at(-1), kalin = "aıou".includes(u);
+  const iyelik = kelime.length > 1 && "ıiuü".includes(son) && !["kapı", "lobi", "çarşı", "kıyı", "avlu", "kuyu", "sahil yolu"].includes(sn);
+  return ad + (iyelik ? "n" : "") + ("fstkçşhp".includes(son) ? "t" : "d") + (kalin ? "aydı" : "eydi");
+}
+export const temiz = (t, n = 24) => String(t ?? "").replace(/[<>&"`{}]/g, "").replace(/\s+/g, " ").trim().slice(0, n).trim();
+
 /* ===== Plan ===== */
 function planKur(R, N, mekan) {
   const hedef = { 6: 4, 7: 5, 8: 6, 9: 7 }[N];
@@ -242,11 +254,11 @@ export function mantik(P, ip) {
 const agirlik = { oda: 3, ust: 3, tek: 5, yan: 6, cam: 3, camtek: 5, kose: 3, yalniz: 4, sayi: 4, ayni: 3, yukari: 1, asagi: 1, sol: 1, sag: 1 };
 const enFazla = { oda: 2, ust: 2, tek: 2, yan: 3, cam: 2, camtek: 1, kose: 2, yalniz: 2, sayi: 2, ayni: 2, yukari: 1, asagi: 1, sol: 1, sag: 1 };
 export const SEVIYE = { 6: "Kolay", 7: "Orta", 8: "Zor", 9: "Çok zor" };
-export function vakaUret(anahtar, N, bas = 0) {
+export function vakaUret(anahtar, N, bas = 0, ozelMekan = null) {
   const no = Number(anahtar.split("-")[1]);
   for (let deneme = bas; ; deneme++) {
     const R = uretec(tohum(`katil-kim|${anahtar}|${N}|${deneme}`));
-    const mekan = MEKAN[no % MEKAN.length];
+    const mekan = ozelMekan || MEKAN[no % MEKAN.length];
     const P = planKur(R, N, mekan); if (!P) continue;
     // çözüm: her satır ve sütunda bir kişi, kurban tek kişiyle aynı odada
     let coz = null;
@@ -275,29 +287,50 @@ export function vakaUret(anahtar, N, bas = 0) {
     if (s !== 1 || ip.slice(0, V).some((l) => !l.length)) continue;
     const m = mantik(P, ip); if (!m || m.dene > { 6: 0, 7: 1, 8: 3, 9: 5 }[N]) continue;
     const harf = "ABCDEFGH".slice(0, V), kisi = [...harf].map((h) => R.sec(KISI[h])).concat(KURBAN[R.n(KURBAN.length)]).map((x) => { const [ad, c] = x.split(" "); return { ad, c, h: ad[0], av: yuz(R, c) }; });
-    const ad = kisi.map((k) => k.ad), [baslik, giris] = mekan.vaka[Math.floor(no / MEKAN.length) % 6];
+    const ad = kisi.map((k) => k.ad), [baslik, giris] = mekan.vaka[ozelMekan ? 0 : Math.floor(no / MEKAN.length) % 6];
     kisi.forEach((k, p) => (k.ip = p === V ? "Kurban. Boş kalan son satır ve sütundaydı. Odasında ondan başka tam 1 kişi vardı, o da katil." : ip[p].map((i) => yazi(P, i, ad)).join(" ")));
     return { N, P, kisi, coz, katil, V, ip, sira: m.sira, dene: m.dene, deneme, mekan: mekan.ad, baslik, giris: giris.replace("{k}", ad[V]) };
   }
 }
 
-/* ===== Oyuncular da şüpheli =====
-   Hazır vakaya iki oyuncuyu adlarıyla ekler. Vakanın kendisine (plan, çözüm, ifadeler) dokunmaz; yalnızca kişilerin adları değişir.
-   Oyuncuların baş harfini taşıyan karakterler çıkar, böylece her harf tek kişinindir. oyuncular: [{ id, ad }] */
+/* ===== Oyuncular ve özel kadro =====
+   Hazır vakaya iki oyuncuyu ve (özel vakada) seçilen kişileri adlarıyla ekler. Vakanın kendisine (plan, çözüm, ifadeler) dokunmaz.
+   Bu kişilerin baş harfini taşıyan karakterler çıkar, böylece her harf tek kişinindir.
+   oyuncular: [{ id, ad }]   oz: { kisiler: [{ ad, t }], kurban: { ad, t } }   t: k kadın, e erkek, c kedi, d köpek */
 const ALFABE = "ABCÇDEFGĞHIİJKLMNOÖPQRSŞTUÜVWXYZ";
-const YEDEK_KURBAN = { e: ["Kemal", "Zeki", "Rıza"], k: ["Keriman", "Zerrin", "Rana"] };   // bir oyuncunun harfi V ise
-export function kisilestir(v, oyuncular) {
+const YEDEK_KURBAN = { e: ["Kemal", "Zeki", "Rıza", "Tarık"], k: ["Keriman", "Zerrin", "Rana", "Tülin"] };
+const YEDEK_KISI = ["İpek k", "Kaan e", "Leyla k", "Nihat e", "Okan e", "Pelin k", "Rüya k", "Selim e", "Tuna e", "Yasemin k", "Şule k", "Ufuk e", "Ömer e", "Zafer e"];
+export const HAYVAN = { c: "🐱", d: "🐶" };
+const kendiYuzu = (ad, t) => (HAYVAN[t] ? { emo: HAYVAN[t] } : yuz(uretec(tohum("yuz|" + ad + t)), t));   // aynı ad her vakada aynı yüz
+export function kisilestir(v, oyuncular, oz = null) {
   const V = v.V, dolu = new Set();
-  const oyn = oyuncular.map(({ id, ad }) => {
-    ad = String(ad).replace(/[<>&"`]/g, "").trim() || "Oyuncu";
-    const h = [...ad.toLocaleUpperCase("tr")].filter((x) => /\p{L}/u.test(x)).concat([..."ZYXWTSRPONMLKJ"]).find((x) => !dolu.has(x));   // iki oyuncunun harfi aynıysa ikinci, adındaki sonraki harfi alır
-    dolu.add(h); return { ad, h, oy: id };
-  });
-  const diger = v.kisi.slice(0, V).filter((k) => !dolu.has(k.h)).slice(0, V - oyn.length);
-  let kur = v.kisi[V]; if (dolu.has(kur.h)) { const ad = YEDEK_KURBAN[kur.c].find((x) => !dolu.has(x[0])); kur = { ...kur, ad, h: ad[0] }; }
+  const harfAl = (ad) => { const h = [...ad.toLocaleUpperCase("tr")].filter((x) => /\p{L}/u.test(x)).concat([..."ZYXWTSRPONMLKJ"]).find((x) => !dolu.has(x)); dolu.add(h); return h; };   // harf doluysa addaki sonraki harf
+  const oyn = oyuncular.map(({ id, ad }) => { ad = String(ad).replace(/[<>&"`]/g, "").trim() || "Oyuncu"; return { ad, h: harfAl(ad), oy: id }; });
+  const ozel = ({ ad, t }) => { ad = temiz(ad, 20); t = "kecd".includes(t) ? t : "k"; return { ad, h: harfAl(ad), c: HAYVAN[t] ? "k" : t, t, av: kendiYuzu(ad, t) }; };
+  const ek = (oz?.kisiler || []).filter((x) => x && temiz(x.ad)).slice(0, V - oyn.length).map(ozel);
+  let kur = v.kisi[V];
+  if (oz?.kurban && temiz(oz.kurban.ad)) kur = ozel(oz.kurban);
+  else { if (dolu.has(kur.h)) { const ad = YEDEK_KURBAN[kur.c].find((x) => !dolu.has(x[0])) || "Vedat"; kur = { ...kur, ad, h: ad[0] }; } dolu.add(kur.h); }
+  const diger = v.kisi.slice(0, V).filter((k) => !dolu.has(k.h)).slice(0, V - oyn.length - ek.length);
+  diger.forEach((k) => dolu.add(k.h));
+  for (const x of YEDEK_KISI) { if (diger.length + ek.length + oyn.length >= V) break; const [ad, c] = x.split(" "); if (!dolu.has(ad[0])) { dolu.add(ad[0]); diger.push({ ad, c, h: ad[0], av: kendiYuzu(ad, c) }); } }
   const sira = (k) => { const i = ALFABE.indexOf(k.h); return i < 0 ? 99 : i; };
-  const kisi = [...diger, ...oyn].sort((a, b) => sira(a) - sira(b)).concat(kur), ad = kisi.map((k) => k.ad);
-  return { ...v, giris: v.giris.replace(v.kisi[V].ad, kur.ad), kisi: kisi.map((k, p) => ({ ...k, ip: p === V ? v.kisi[V].ip : v.ip[p].map((i) => yazi(v.P, i, ad)).join(" ") })) };
+  const kisi = [...diger, ...ek, ...oyn].sort((a, b) => sira(a) - sira(b)).concat(kur), ad = kisi.map((k) => k.ad);
+  return { ...v, giris: v.kendiGiris ? v.giris : v.giris.replace(v.kisi[V].ad, kur.ad), kisi: kisi.map((k, p) => ({ ...k, ip: p === V ? v.kisi[V].ip : v.ip[p].map((i) => yazi(v.P, i, ad)).join(" ") })) };
+}
+
+/* ===== Özel vaka =====
+   oz: { ad, mekan, giris, odalar: [ad], kisiler, kurban }. Boş bırakılanları oyun doldurur. Bulmaca yine aynı motorla, tek çözümlü üretilir. */
+export const ODA_SAYISI = { 6: 4, 7: 5, 8: 6, 9: 7 };
+const ODA_ESYA = [[/yatak|uyku|misafir|çocuk|bebek|yurt|kamara|çadır/, "yatak lamba kitaplik bitki"], [/salon|oturma|living/, "hali tv sandalye lamba bitki"], [/mutfak|yemek|kafe|kantin|restoran|lokanta|meyhane|büfe/, "masa sandalye bitki"],
+  [/banyo|tuvalet|wc|hamam|sauna|duş/, "sandalye bitki hali"], [/balkon|teras|bahçe|veranda|havuz|kamelya|avlu/, "sandalye bitki masa"], [/çalışma|ofis|büro|toplantı|müdür/, "masa kasa sandalye kitaplik"],
+  [/kütüphane|kitap|sınıf|okul|arşiv/, "kitaplik sandalye masa lamba"], [/kiler|depo|garaj|bodrum|ardiye|kasa/, "kasa masa lamba sandalye"], [/antre|hol|koridor|giriş/, "hali bitki sandalye"], [/müzik|sahne|bar|konser|piyano/, "piyano sandalye hali lamba"], [/sinema|oyun|tv|televizyon/, "tv sandalye hali lamba"]];
+const odaEsya = (ad) => ODA_ESYA.find(([r]) => r.test(ad.toLocaleLowerCase("tr")))?.[1] || "sandalye masa bitki lamba hali";
+export function ozelVaka(id, oz, d = 0) {
+  const N = Number(id[0]), ayni = (a, b) => a.toLocaleLowerCase("tr") === b.toLocaleLowerCase("tr"), oda = [];
+  for (const x of [...(oz.odalar || []).map((x) => temiz(x, 18)), ...["Salon", "Mutfak", "Yatak odası", "Banyo", "Balkon", "Çalışma odası", "Antre"]]) if (x && oda.length < ODA_SAYISI[N] && !oda.some((y) => ayni(x, y))) oda.push(x);
+  const kendi = temiz(oz.giris, 160), v = vakaUret(id, N, d, { ad: temiz(oz.mekan) || "Özel vaka", odalar: oda.map((x) => [x, nerede(x), odaEsya(x)]), vaka: [[temiz(oz.ad, 30) || "Özel vaka", kendi || "{k} ile son görüşen kişi aranızda. Hepiniz masum olduğunuzu söylüyorsunuz."]] });
+  return { ...v, kendiGiris: !!kendi };
 }
 
 /* ===== Havuz ===== vaka numarası: "9-123" = 9×9'luk 123. vaka. Geçerli denemeler önceden bulunup doğrulandı. */
@@ -307,6 +340,7 @@ export const vakaAdi = (id) => { const no = Number(id.split("-")[1]), m = MEKAN[
 /* Oynanmamış rastgele bir vaka. N boşsa zorluk da rastgele. sonlar: son oynanan numaralar (yeniden eskiye),
    aynı mekân arka arkaya ve aynı hikâye yakın zamanda gelmesin diye. Havuz biterse yeni numara üretir. */
 export function yeniNumara(N, oynanan, sonlar = []) {
+  sonlar = sonlar.filter((x) => /^\d-\d+$/.test(x));                   // özel vakalar sayılmaz
   const sec = (l) => l[Math.floor(Math.random() * l.length)];
   const bos = (n) => HAVUZ[n].map((_, i) => `${n}-${i}`).filter((id) => !oynanan[id]);
   let n = N || sec(BOYUTLAR), l = bos(n);

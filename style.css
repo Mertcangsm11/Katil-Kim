@@ -1,5 +1,7 @@
 @font-face{font-family:Baslik;src:url(yazi-1.woff2) format("woff2");font-display:swap;unicode-range:U+0000-00FF,U+0131,U+2000-206F}
 @font-face{font-family:Baslik;src:url(yazi-2.woff2) format("woff2");font-display:swap;unicode-range:U+0100-0130,U+0132-02BA}
+@font-face{font-family:Mektup;src:url(yazi-3.woff2) format("woff2");font-display:swap;unicode-range:U+0000-00FF,U+0131,U+2000-206F}
+@font-face{font-family:Mektup;src:url(yazi-4.woff2) format("woff2");font-display:swap;unicode-range:U+0100-0130,U+0132-02BA}
 :root{--m:#1f62d0;--e:#cf2f6b;--ml:#a9cdff;--el:#ffbcd6;--tam:#2f9e62;--bg:#14201d;--card:#1f2e2a;--card2:#2d403b;--mut:#a9bdb6;--txt:#fff;--kag:#f3ead7;--mur:#26302d;--kir:#d8392b;--bad:#d8392b;--gold:#f5c542}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%}
@@ -201,3 +203,35 @@ i.m,.ek.m{background:var(--ml);color:#0f3f91}i.e,.ek.e{background:var(--el);colo
 @media (prefers-reduced-motion:reduce){.pulse,.jt,.pan,.yan .jt.yeni,.jt.yeni{animation:none}}
 
 .ks b,.sup button{overflow-wrap:anywhere}.sup button{min-width:0;font-size:13px}
+
+/* basılı tutulan kare */
+.isa{position:absolute;z-index:6;pointer-events:none;border-radius:7px;animation:isa .5s ease-in-out 6 alternate both}
+.isa.m{background:#4b8df0b0;box-shadow:0 0 0 4px #1f62d0,0 0 16px 8px #4b8df0aa}.isa.e{background:#f27fb0b0;box-shadow:0 0 0 4px #cf2f6b,0 0 16px 8px #f27fb0aa}
+@keyframes isa{from{opacity:.12}to{opacity:1}}
+.tahta{-webkit-touch-callout:none}
+
+/* sonuç: rekor, yakalanan oyuncu, mektup */
+.card.rek{border:3px solid var(--gold);box-shadow:0 0 0 4px #f5c54233,0 0 34px #f5c54255}
+.kupa{display:inline-block;margin-bottom:12px;padding:6px 14px;border-radius:99px;background:var(--gold);color:#3b2a00;font-weight:800;font-size:15px}
+.rk{margin-top:6px;font-weight:700;font-size:17px;color:var(--gold)}
+.rek h2,.rek strong{color:var(--gold)}
+.yaka{position:relative;width:128px;height:128px;margin:2px auto 14px;border-radius:18px;overflow:hidden;line-height:0;box-shadow:0 0 0 5px #11181c}
+.yaka.kacti{border-radius:50%;box-shadow:none}
+.yaka i{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 13px,#11181c 13px 15px,#7d8b92 15px 19px,#11181c 19px 21px);animation:par .55s cubic-bezier(.3,1.5,.6,1) .5s both}
+@keyframes par{from{transform:translateY(-105%)}}
+.mektup{margin-top:14px;padding:20px 18px 16px;background:#fffdf4;color:#2b3140;border-radius:4px;transform:rotate(-.6deg);background-image:repeating-linear-gradient(transparent 0 27px,#cfdbe8 27px 28px);background-position:0 12px}
+.mektup h3{font-size:14px;font-weight:700;line-height:28px;color:#7a6a4e}
+.mektup p{font-family:Mektup,cursive;font-size:24px;line-height:28px;font-weight:600}
+.mektup b{display:block;margin-top:0;text-align:right;font-family:Mektup,cursive;font-weight:600;font-size:26px;line-height:28px}
+.rekor{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:6px}
+.rekor small{display:block;font-weight:700;font-size:13px}.rekor b{font-size:19px;font-variant-numeric:tabular-nums}
+
+/* özel vaka */
+.bs{font-family:Baslik,serif;font-weight:400;font-size:25px;margin:4px 0 8px}
+.oad{flex:1;min-width:0;min-height:44px;text-align:left;font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.dev[disabled]{opacity:.6}
+.field textarea{width:100%;margin-top:6px;padding:12px 14px;border-radius:14px;border:1px solid #ffffff2b;background:var(--card2);color:#fff;font:inherit;font-size:17px;resize:none;-webkit-user-select:text;user-select:text}
+.field input::placeholder,.field textarea::placeholder{color:#ffffff59}
+.field .seg.sev{margin:6px 0 0;background:var(--card2)}
+.ksat{display:flex;gap:8px;margin-top:6px}.ksat button{flex:none;width:50px;border-radius:14px;background:var(--card2);font-size:24px}.ksat input{margin-top:0}
+@media (prefers-reduced-motion:reduce){.yaka i{animation:none}}

@@ -2,7 +2,8 @@
 // Kendi verisi yalnızca "katil" altında durur; diğer oyunların verisine dokunmaz.
 import { firebaseConfig } from "./config.js?v=1";
 import { AV, AV_LBL, DEFAULT_AV, EDITOR_TABS, avatarSVG, normalizeAv } from "./avatar.js?v=1";
-import { BOYUTLAR, ESYA, SEVIYE, acik, in_, kisilestir, vakaAdi, vakaKur, yeniNumara } from "./vaka.js?v=14";
+import { BOYUTLAR, ESYA, ODA_SAYISI, SEVIYE, acik, in_, kisilestir, ozelVaka, temiz, vakaAdi, vakaKur, yeniNumara } from "./vaka.js?v=20";
+import { itiraf } from "./itiraf.js?v=20";
 import { ikon, planSVG } from "./cizim.js?v=4";
 
 /* ===== Sabitler ===== */
@@ -102,16 +103,21 @@ function makeLocal() {
    katil/oynanan/{id}   : açılmış vakalar, bir daha gelmez
    katil/yarim/{id}     : yarım kalan dosyanın katil/vaka kaydı olduğu gibi (ara: bırakıldığı an)
    katil/dosya/{id}     : kapananlar { ts, ms, yan, ipc } ya da { ts, pes }
+   katil/sablon/{kod}   : hazırladığınız özel vakalar { ad, mekan, giris, N, odalar, kisiler, kurban, ts, hazir: { id, d } }
+                          oynanınca katil/vaka kaydına oz (içerik) ve d (geçerli deneme) olarak kopyalanır; numarası "7-o…" biçimindedir
+   katil/rekor/{boyut}  : o seviyedeki en kısa süre { ms, ts }
+   katil/isaret         : basılı tutulan kare { q, f, id, ts }
    katil/tepki/{gün}    : emojiler
      not: { m: { q5: { k0: 1 } }, e: { … } }  — küçük not harfleri, iki telefonda da görünür
      x yalnızca elle konan çarpılardır, değeri koyan oyuncudur (eski kayıtlarda 1). Otomatik çarpılar kaydedilmez, doğru yerleşenlerden her çizimde hesaplanır;
      bu yüzden ikisi çakışmaz: karede tek çarpı görünür, kişi kaldırılırsa elle konan çarpı yerinde kalır. */
-const S = { me: null, users: {}, usersLoaded: false, r: null, loaded: false, tek: false, sev: 0, oynanan: null, gecmis: {}, yarim: {}, day: null, id: null, v: null, svg: null, page: "oyun", geri: [], ham: null, herkes: null, sec: null, kare: null, mod: "yer", tray: false, sheet: null, draft: null, avTab: "yuz", editNames: false, bot: false, botT: null, unsub: null, unsubReact: null, seenReact: null, busy: false };
+const S = { me: null, users: {}, usersLoaded: false, r: null, loaded: false, tek: false, sev: 0, oynanan: null, gecmis: {}, yarim: {}, sablon: {}, rekor: null, oz: null, hazirlik: null, day: null, id: null, v: null, svg: null, page: "oyun", geri: [], ham: null, herkes: null, sec: null, kare: null, mod: "yer", tray: false, sheet: null, draft: null, avTab: "yuz", editNames: false, bot: false, botT: null, unsub: null, unsubReact: null, seenReact: null, busy: false };
 const name = (id) => S.users?.[id]?.name || DEFAULT_NAMES[id];
 const avOf = (id) => normalizeAv(S.users?.[id]?.av, DEFAULT_AV[id]);
 const avHTML = (id, size, cls = "") => `<span class="av ${cls}">${avatarSVG(avOf(id), size)}</span>`;
 const namesSet = () => !!(S.users?.m?.name && S.users?.e?.name);
-const kisiAv = (p, size) => S.v.kisi[p].oy ? avatarSVG(avOf(S.v.kisi[p].oy), size) : avatarSVG(normalizeAv({ ...S.v.kisi[p].av, bg: p % 8 }, DEFAULT_AV[S.v.kisi[p].c === "k" ? "e" : "m"]), size);
+const emoAv = (e, size) => `<svg width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#ffe3b8"/><text x="50" y="74" font-size="66" text-anchor="middle">${e}</text></svg>`;
+const kisiAv = (p, size) => S.v.kisi[p].oy ? avatarSVG(avOf(S.v.kisi[p].oy), size) : S.v.kisi[p].av.emo ? emoAv(S.v.kisi[p].av.emo, size) : avatarSVG(normalizeAv({ ...S.v.kisi[p].av, bg: p % 8 }, DEFAULT_AV[S.v.kisi[p].c === "k" ? "e" : "m"]), size);
 const bitti = () => !!(S.r && (S.r.bit || S.r.pes));
 const gecen = () => (S.r.bit || S.r.pes || S.r.ara || now()) - S.r.bas;
 const yol = (p = "") => `katil/vaka${p ? "/" + p : ""}`;
@@ -190,19 +196,28 @@ const kapanan = () => Object.entries(S.gecmis || {}).filter(([, k]) => !k.yarim)
 const yarimlar = () => [...Object.entries(S.yarim || {}).filter(([, r]) => r?.bas).map(([id, r]) => ({ id, ts: r.ara || r.bas, r })),
   ...Object.entries(S.gecmis || {}).filter(([id, k]) => k.yarim && !S.yarim?.[id]).map(([id, k]) => ({ id, ts: k.ts, r: null }))].filter((x) => x.id !== S.id).sort((a, b) => b.ts - a.ts);
 /* Sola kaydırınca "Sil" çıkan satır */
-const satirKay = (id, ic) => `<div class="kay" data-id="${id}"><button class="sil" data-act="dosyasil" data-id="${id}" aria-label="${vakaAdi(id).baslik} dosyasını sil">Sil</button><div class="ge">${ic}</div></div>`;
+/* Vakanın adı: özel vakalarda kayıttaki ad, ötekilerde numaradan */
+const adi = (id, r) => temiz(r?.oz?.ad || r?.ad, 30) || (/^\d-\d+$/.test(id) ? vakaAdi(id).baslik : "Özel vaka");
+const satirKay = (id, ic, ad, act = "dosyasil") => `<div class="kay" data-id="${id}"><button class="sil" data-act="${act}" data-id="${id}" aria-label="${ad} dosyasını sil">Sil</button><div class="ge">${ic}</div></div>`;
 function gecmisKart() {
   const y = yarimlar(), g = kapanan().filter(([id]) => id !== S.id), n = g.filter(([, k]) => !k.pes).length, alt = (l) => `<small>${l.filter(Boolean).join(" · ")}</small>`;
-  return (y.length ? `<div class="card"><h3>Yarım kalan dosyalar</h3>${y.map(({ id, ts, r }) => satirKay(id, `<span>${vakaAdi(id).baslik}${alt([dayLabel(dayOf(ts)), SEVIYE[id[0]], r && r.ara ? dk(r.ara - r.bas) : "baştan başlar"])}</span><button class="dev" data-act="devam" data-id="${id}">Devam et</button>`)).join("")}</div>` : "")
-    + (g.length ? `<div class="card"><h3>Kapanan dosyalar <span class="mut">${n} çözüldü</span></h3>${g.slice(0, 10).map(([id, k]) => satirKay(id, `<span>${vakaAdi(id).baslik}${alt([dayLabel(dayOf(k.ts)), SEVIYE[id[0]], ozet(k)])}</span><b>${k.pes ? "Çözülemedi" : dk(k.ms)}</b>`)).join("")}</div>` : "");
+  return ozelKart() + (y.length ? `<div class="card"><h3>Yarım kalan dosyalar</h3>${y.map(({ id, ts, r }) => satirKay(id, `<span>${adi(id, r)}${alt([dayLabel(dayOf(ts)), SEVIYE[id[0]], r && r.ara ? dk(r.ara - r.bas) : "baştan başlar"])}</span><button class="dev" data-act="devam" data-id="${id}">Devam et</button>`, adi(id, r))).join("")}</div>` : "")
+    + rekorKart() + (g.length ? `<div class="card"><h3>Kapanan dosyalar <span class="mut">${n} çözüldü</span></h3>${g.slice(0, 10).map(([id, k]) => satirKay(id, `<span>${adi(id, k)}${alt([dayLabel(dayOf(k.ts)), SEVIYE[id[0]], ozet(k)])}</span><b>${k.pes ? "Çözülemedi" : `${k.rek ? "🏆 " : ""}${dk(k.ms)}`}</b>`, adi(id, k))).join("")}</div>` : "");
+}
+/* Seviyelerin en hızlı süreleri. Rekor ayrı saklanır; dosya listeden silinse de kalır. */
+const enIyi = (N) => { const l = kapanan().filter(([id, k]) => id[0] === String(N) && !k.pes && k.ms).map(([, k]) => k.ms); if (S.rekor?.[N]?.ms) l.push(S.rekor[N].ms); return l.length ? Math.min(...l) : null; };
+const rekorKart = () => BOYUTLAR.some(enIyi) ? `<div class="card"><h3>Rekorlarınız</h3><div class="rekor">${BOYUTLAR.map((N) => `<div><small class="s${N}">${SEVIYE[N]}</small><b>${enIyi(N) ? dk(enIyi(N)) : "–"}</b></div>`).join("")}</div></div>` : "";
+function ozelKart() {
+  const l = Object.entries(S.sablon || {}).filter(([, o]) => o?.ad && o.N).sort((a, b) => b[1].ts - a[1].ts); if (!l.length) return "";
+  return `<div class="card"><h3>Özel vakalarınız</h3>${l.map(([sid, o]) => satirKay(sid, `<button class="oad" data-act="ozduzen" data-id="${sid}">${adi(sid, o)}<small>${[temiz(o.mekan), SEVIYE[o.N], "düzenle"].filter(Boolean).join(" · ")}</small></button><button class="dev" data-act="ozoyna" data-id="${sid}" ${S.hazirlik ? "disabled" : ""}>${S.hazirlik === sid ? "Hazırlanıyor…" : "Oyna"}</button>`, adi(sid, o), "ozsil")).join("")}</div>`;
 }
 /* Zorluk seçimi ve yeni vaka düğmesi */
 const yeniKart = () => `<div class="seg sev">${[0, ...BOYUTLAR].map((n) => `<button data-act="sev" data-n="${n}" class="${S.sev === n ? "on" : ""}">${n ? SEVIYE[n] : "Karışık"}</button>`).join("")}</div>
   <button class="btn" data-act="yeni">Yeni vaka</button>`;
-const viewBos = () => `${ust("Katil Kim?")}<div class="dosya"><h1>Yeni bir dosya açın</h1><p>Her seferinde rastgele bir vaka gelir.</p></div>${yeniKart()}${gecmisKart()}`;
+const viewBos = () => `${ust("Katil Kim?")}<div class="dosya"><h1>Yeni bir dosya açın</h1><p>Her seferinde rastgele bir vaka gelir.</p></div>${yeniKart()}<button class="btn ghost" data-act="ozyeni">Özel vaka hazırla</button>${gecmisKart()}`;
 function viewKapak() {
   const v = S.v;
-  return `${ust("Katil Kim?")}<div class="dosya"><div class="dt">${v.mekan}</div><h1>${v.baslik}</h1><p>${v.giris}</p>
+  return `${ust("Katil Kim?")}<div class="dosya"><div class="dt">${S.r?.oz && v.mekan !== "Özel vaka" ? "Özel vaka, " : ""}${v.mekan}</div><h1>${v.baslik}</h1><p>${v.giris}</p>
   <div class="dosya-k">${v.kisi.map((k, p) => `<span class="${p === v.V ? "kur" : ""}">${kisiAv(p, 44)}</span>`).join("")}</div>
   <div class="dosya-b">${SEVIYE[v.N]} · ${v.N}×${v.N} · ${v.V} şüpheli</div></div>
   <div class="seg buyuk">${[[true, "Tek telefon"], [false, "Ayrı ayrı"]].map(([t, ad]) => `<button data-act="tek" data-t="${t ? 1 : 0}" class="${S.tek === t ? "on" : ""}">${ad}</button>`).join("")}</div>
@@ -308,11 +323,34 @@ function viewOyun() {
 }
 function viewSon() {
   const v = S.v, kat = v.kisi[v.katil], kur = v.kisi[v.V], oz = ozet(S.r);
-  return `${ust("Katil Kim?")}<div class="card son"><div class="ikili">${avHTML("m", 60)}${avHTML("e", 60)}</div><h2>${S.r.pes ? "Bu dosya çözülemedi" : "Vakayı çözdünüz!"}</h2>
-  ${S.r.pes ? "" : `<strong>${dk(gecen())}</strong>`}${oz ? `<p class="mut small">${oz}</p>` : ""}</div>${yeniKart()}
+  const oy = kat.oy, ad = kat.ad, rek = S.r.bit && S.r.rek;
+  const h = S.r.pes ? (oy ? `${ad} paçayı sıyırdı!` : "Bu dosya çözülemedi") : oy ? `${ad} yakalandı!` : rek ? "Katili rekor sürede yakaladınız!" : "Vakayı çözdünüz!";
+  const alt = rek && oy ? `<p class="rk">Katili rekor sürede yakaladınız!</p>` : "";
+  return `${ust("Katil Kim?")}<div class="card son ${rek ? "rek" : ""}">${rek ? `<div class="kupa">🏆 Yeni rekor</div>` : ""}
+  ${oy ? `<div class="yaka ${S.r.pes ? "kacti" : ""}">${avatarSVG(avOf(oy), 128)}${S.r.pes ? "" : "<i></i>"}</div>` : `<div class="ikili">${avHTML("m", 60)}${avHTML("e", 60)}</div>`}<h2>${h}</h2>${alt}
+  ${S.r.pes ? "" : `<strong>${dk(gecen())}</strong>`}${rek ? `<p class="mut small">${SEVIYE[v.N]} seviyesinde eski rekorunuz ${dk(S.r.rek)}</p>` : ""}${oz ? `<p class="mut small">${oz}</p>` : ""}</div>
+  <div class="mektup"><h3>${S.r.pes ? "Yakalanmayan katilden not" : "İtiraf mektubu"}</h3><p>${itiraf(v, S.id, oy ? temiz(name(other(oy)), 20) : "")}</p><b>${ad}</b></div>${yeniKart()}
   <div class="dosya kapali"><div class="dt">${v.baslik}</div><h1>Katil ${kat.ad}</h1><p>${kur.ad} ile ${kat.ad} aynı odada baş başaydı: ${v.P.odalar[v.P.oda[v.coz[v.V]]].ad}.</p>${tahta(true)}
   <details><summary>Herkesin ifadesi</summary>${v.kisi.map((k) => `<p><b>${k.ad}</b> ${k.ip}</p>`).join("")}</details></div>
   ${gecmisKart()}`;
+}
+
+/* ===== Özel vaka hazırlama ===== */
+const TIP = { k: ["👩", "Kadın"], e: ["👨", "Erkek"], c: ["🐱", "Kedi"], d: ["🐶", "Köpek"] };
+const bosOz = () => ({ sid: null, ad: "", mekan: "", giris: "", N: 6, odalar: [], kisiler: [], kurban: { ad: "", t: "k" } });
+function viewOzel() {
+  const o = S.oz, ks = o.N - 3, kisi = (k, i) => `<div class="ksat"><button type="button" data-act="oztip" data-i="${i}" aria-label="${TIP[k.t][1]}, değiştir">${TIP[k.t][0]}</button><input data-oz="kisi" data-i="${i}" maxlength="20" value="${esc(k.ad)}" placeholder="${i < 0 ? "Kurbanın adı" : `${i + 1}. şüpheli`}" aria-label="${i < 0 ? "Kurbanın adı" : `${i + 1}. şüpheli`}" autocomplete="off"></div>`;
+  while (o.kisiler.length < 6) o.kisiler.push({ ad: "", t: o.kisiler.length % 2 ? "e" : "k" });
+  return `<button class="geri" data-act="ozkapat">‹ Ana ekran</button><h2 class="bs">${o.sid ? "Özel vakayı düzenle" : "Özel vaka hazırla"}</h2>
+  <p class="mut small">Yeri ve kişileri siz seçin, bulmacayı oyun kursun. Boş bıraktıklarınızı oyun doldurur. İkiniz zaten şüphelisiniz.</p>
+  <form data-act="ozform" class="card" autocomplete="off"><label class="field" style="margin-top:0"><span>Vakanın adı</span><input data-oz="ad" maxlength="30" value="${esc(o.ad)}" placeholder="Yılbaşı Gecesi"></label>
+  <label class="field"><span>Nerede geçiyor?</span><input data-oz="mekan" maxlength="24" value="${esc(o.mekan)}" placeholder="Bizim ev"></label>
+  <label class="field"><span>Hikâye</span><textarea data-oz="giris" maxlength="160" rows="3" placeholder="Saat 12'yi vurdu, ışıklar söndü.">${esc(o.giris)}</textarea></label>
+  <div class="field"><span>Seviye</span><div class="seg sev">${BOYUTLAR.map((n) => `<button type="button" data-act="ozsev" data-n="${n}" class="${o.N === n ? "on" : ""}">${SEVIYE[n]}</button>`).join("")}</div></div>
+  <div class="field"><span>Kurban</span>${kisi(o.kurban, -1)}</div>
+  <div class="field"><span>Şüpheliler (soldaki simgeye dokunup değiştir)</span>${o.kisiler.slice(0, ks).map(kisi).join("")}</div>
+  <div class="field"><span>Odalar</span>${Array.from({ length: ODA_SAYISI[o.N] }, (_, i) => `<input data-oz="oda" data-i="${i}" maxlength="18" value="${esc(o.odalar[i] || "")}" placeholder="${["Salon", "Mutfak", "Yatak odası", "Balkon", "Banyo", "Antre", "Kiler"][i]}" aria-label="${i + 1}. oda" autocomplete="off">`).join("")}</div>
+  <p class="small hata" id="ozerr" role="alert"></p><button class="btn" type="submit">Kaydet</button></form>`;
 }
 
 /* ===== Alt pencereler ===== */
@@ -324,7 +362,7 @@ function sheetHTML() {
     <h3>Üzerine kişi konur</h3>${g(t.filter((x) => ESYA[x].ust))}<h3>Üzerine kişi konmaz</h3>${g(t.filter((x) => !ESYA[x].ust))}
     <h3>İfadeleri okurken</h3><ul class="kural"><li>"Yanında": aynı odada, üst, alt, sağ ya da soldaki kare. Çapraz sayılmaz, duvarın öbür tarafı da sayılmaz.</li><li>"Odanın köşesinde": odanın dört köşe karesinden biri. O karede sandalye, yatak ya da halı varsa yine köşe sayılır ve oraya kişi konabilir.</li><li>"Pencere önünde": duvarında mavi pencere olan kare.</li><li>"Tek kişiydi" ve "yalnızdı" derken kurban da kişi sayılır.</li></ul>
     <h3>Araçlar</h3><ul class="kural"><li>Yerleştir: kareye dokunup kişiyi seç ya da önce kişiye, sonra kareye dokun.</li><li>Not al: kişiyi seç, olabileceği karelere dokun. Küçük harfi düşer. Ayrı ayrı oynarken notları ikiniz de görürsünüz: ${esc(name("m"))} mavi, ${esc(name("e"))} pembe. Kişiyi yerleştirince notları silinir, kaldırırsan geri gelir.</li><li>Çarpı: kimsenin olamayacağını anladığın kareleri işaretler. Doğru yerleşen kişinin satırı ve sütunu kendiliğinden çarpılanır. Parmağını sürükleyebilirsin, çarpıları ikiniz de görürsünüz.</li><li>Kaldır düğmesi: bas, sonra karelere dokun. Yerleştirme, not ya da çarpı fark etmez, o karede ne eklediysen kalkar. Ayrı ayrı oynarken düğmeye basılı tutarsan herkesinkini kaldırmayı da seçebilirsin.</li><li>Tek kareyi kaldırmak için: Yerleştir açıkken kareye dokun, üstte çıkan Kaldır'a bas. Yerleşmiş kişiye aşağıdan dokunarak da kaldırabilirsin.</li><li>Geri al oku: son hamleden başlayarak her basışta bir hamle geri gider.</li></ul>
-    <h3>Ara vermek</h3><p>Sol üstteki oka bas. Süre durur, vaka yarım kalan dosyalarda sizi bekler. Birden çok vakayı yarım bırakabilirsiniz. Listeden silmek için satırı sola kaydır.</p><h3>Ayrı ayrı oynarken</h3><div class="renk"><span><i class="m">A</i>${esc(name("m"))} öneriyor</span><span><i class="e">A</i>${esc(name("e"))} öneriyor</span><span><i class="t">A</i>Ortak karar, doğru yer</span><span><i class="t y">A</i>Ortak karar, yanlış yer</span></div><p>Biriniz öneri yapar, öbürü aynı kişiyi aynı kareye koyarsa kesinleşir. Biriniz vazgeçerse yeniden öneriye döner. Katili de birlikte seçersiniz.</p>${ka}`;
+    <h3>Kare işaretlemek</h3><p>Bir kareye basılı tut. O kare ikinizin ekranında da yanıp söner, dolu ya da boş olması fark etmez.</p><h3>Ara vermek</h3><p>Sol üstteki oka bas. Süre durur, vaka yarım kalan dosyalarda sizi bekler. Birden çok vakayı yarım bırakabilirsiniz. Listeden silmek için satırı sola kaydır.</p><h3>Ayrı ayrı oynarken</h3><div class="renk"><span><i class="m">A</i>${esc(name("m"))} öneriyor</span><span><i class="e">A</i>${esc(name("e"))} öneriyor</span><span><i class="t">A</i>Ortak karar, doğru yer</span><span><i class="t y">A</i>Ortak karar, yanlış yer</span></div><p>Biriniz öneri yapar, öbürü aynı kişiyi aynı kareye koyarsa kesinleşir. Biriniz vazgeçerse yeniden öneriye döner. Katili de birlikte seçersiniz.</p>${ka}`;
   }
   if (S.sheet === "ipucu") return `<h2>İpucu</h2><p>Bir kişi doğru karesine yerleşir ve orada kalır.</p><button class="btn" data-act="ipucu">İpucu al</button>${ka}`;
   if (S.sheet === "kapsam") return `<h2>Kimin eklediği kalksın?</h2><div class="rad" role="radiogroup">${[[0, "Yalnızca benimkiler"], [1, "Herkesinki", `${esc(name(other(S.me)))} ne eklediyse o da kalkar`]].map(([h, t, a]) => `<button role="radio" aria-checked="${herkes() === !!h}" data-act="kapsam" data-h="${h}"><i></i><span>${t}${a ? `<small>${a}</small>` : ""}</span></button>`).join("")}</div><p class="mut small">Bu vaka boyunca geçerlidir. Yeni vakada yeniden "Yalnızca benimkiler" olur.</p>${ka}`;
@@ -374,6 +412,7 @@ function render(force = false) {
   if (S.editNames || (S.usersLoaded && !namesSet())) { el = "isim"; if (!force && last === el) return; html = viewNames(); }
   else if (!S.me) { el = "sec"; html = viewSelect(); }
   else if (S.page === "profil") { el = "profil"; if (!force && last === el) return; html = viewProfile(); }
+  else if (S.page === "ozel" && S.oz) { el = "ozel"; if (!force && last === el) return; html = viewOzel(); }
   else {
     if (!S.loaded || !S.oynanan) return;
     if (!S.v) { el = "bos"; html = viewBos(); }
@@ -437,20 +476,42 @@ function ele(q) {
   const k = "x/q" + q; if (k in sur.d || !!oku(k) === sur.ekle) return;
   sur.d[k] = sur.ekle ? S.me : null; $(`#iz [data-q="${q}"]`).innerHTML = sur.ekle ? `<span class="xx e-${S.svg.etiket[q] || ""}"></span>` : "";
 }
+/* Kısa dokunuş parmak kalkınca işlenir; yarım saniye basılı tutmak kareyi iki ekranda da yakıp söndürür. */
+let basK = null;             // { q, id, x, y, t }
+const ciz = (q) => { if (oto(q) != null && acik(S.v.P, q)) toast("Bu kare zaten otomatik çarpılı"); sur = { ekle: !oku("x/q" + q), d: {} }; ele(q); };
 document.addEventListener("pointerdown", (ev) => {
-  if (!oynuyor() || !ev.target.closest("#iz")) return;
+  if (basK) { clearTimeout(basK.t); basK = null; }
+  if (sur || !oynuyor() || !ev.target.closest("#iz")) return;
   const q = kareBul(ev); if (q == null) return; ev.preventDefault();
-  if (S.mod !== "x") return dokun(q);
-  if (oto(q) != null && acik(S.v.P, q)) toast("Bu kare zaten otomatik çarpılı");
-  sur = { ekle: !oku("x/q" + q), d: {} }; ele(q);
+  basK = { q, id: ev.pointerId, x: ev.clientX, y: ev.clientY, t: setTimeout(() => { basK = null; if (oynuyor()) isaretle(q); }, 480) };
 });
-document.addEventListener("pointermove", (ev) => { if (sur) ele(kareBul(ev)); });
-for (const t of ["pointerup", "pointercancel"]) document.addEventListener(t, () => { if (!sur) return; const d = sur.d; sur = null; $("#iz") && ($("#iz")._h = null); if (Object.keys(d).length) hamle(d); else tazele(); });
+document.addEventListener("pointermove", (ev) => {
+  if (sur) return ele(kareBul(ev));
+  if (!basK || ev.pointerId !== basK.id || Math.hypot(ev.clientX - basK.x, ev.clientY - basK.y) < 10) return;
+  const { q, t } = basK, y = kareBul(ev);
+  if (S.mod === "x") { clearTimeout(t); basK = null; ciz(q); ele(y); }                 // çarpı sürüklemesi
+  else if (y !== q) { clearTimeout(t); basK = null; }                                  // parmak başka kareye kaydı: vazgeç
+});
+for (const t of ["pointerup", "pointercancel"]) document.addEventListener(t, (ev) => {
+  if (basK) { const { q, t: z } = basK; clearTimeout(z); basK = null; if (ev.type === "pointerup" && oynuyor()) { if (S.mod === "x") ciz(q); else dokun(q); } }
+  if (!sur) return; const d = sur.d; sur = null; $("#iz") && ($("#iz")._h = null); if (Object.keys(d).length) hamle(d); else tazele();
+});
+document.addEventListener("contextmenu", (ev) => { if (ev.target.closest?.("#iz")) ev.preventDefault(); });
+/* Kare işaretleme */
+let sonIsaret = 0;
+function yak(q, id) {
+  const th = $("#iz")?.parentElement; if (!th || last !== "oyun") return; const N = S.v.N, W = N * 100 + 20;
+  $$(`.isa.${id}`, th).forEach((x) => x.remove());
+  const d = document.createElement("div"); d.className = `isa ${id}`; d.style.cssText = `left:${((q % N) * 100 + 10) / W * 100}%;top:${(((q / N) | 0) * 100 + 10) / W * 100}%;width:${10000 / W}%;height:${10000 / W}%`;
+  th.appendChild(d); setTimeout(() => d.remove(), 3200);
+}
+function isaretle(q) { const ts = now(); sonIsaret = ts; yak(q, S.me); db.set("katil/isaret", { q, f: S.me, id: S.id, ts }).catch(hata); }
+function onIsaret(v) { if (!v || v.ts === sonIsaret || v.id !== S.id || now() - v.ts > 8000 || !IDS.includes(v.f)) return; sonIsaret = v.ts; yak(v.q, v.f); }
 
 const hata = () => toast("Kaydedilemedi, tekrar dene", 3000);
 async function basla() {
   if (S.busy) return; S.busy = true;
-  try { const t = now(), tek = S.tek; await db.tx(yol("bas"), (c) => c || t); if (!S.r?.o && S.r?.tek == null) await db.set(yol("tek"), tek); S.geri = []; await db.set(`katil/oynanan/${S.id}`, t); }
+  try { const t = now(), tek = S.tek; await db.tx(yol("bas"), (c) => c || t); if (!S.r?.o && S.r?.tek == null) await db.set(yol("tek"), tek); S.geri = []; if (!S.r?.oz) await db.set(`katil/oynanan/${S.id}`, t); }
   catch { hata(); }
   S.busy = false;
 }
@@ -479,6 +540,45 @@ async function devam(id) {
     if (s?.committed !== false) { await db.update("katil", { [`yarim/${id}`]: null, ...(S.gecmis?.[id]?.yarim ? { [`dosya/${id}`]: null } : {}) }); scrollTo(0, 0); }
   } catch { hata(); }
   S.busy = false;
+}
+/* ===== Özel vakalar ===== */
+/* Geçerli denemeyi arka planda bulur; tarayıcı desteklemezse aynı işi burada yapar */
+function uret(id, oz) {
+  return new Promise((ok) => {
+    const burada = () => setTimeout(() => ok(ozelVaka(id, oz).deneme), 60);
+    try { const w = new Worker("./isci.js?v=20", { type: "module" }); w.onmessage = (e) => { w.terminate(); e.data.d != null ? ok(e.data.d) : burada(); }; w.onerror = () => { w.terminate(); burada(); }; w.postMessage({ id, oz }); } catch { burada(); }
+  });
+}
+const icerik = ({ ad, mekan, giris, odalar, kisiler, kurban }) => ({ ad, ...(mekan ? { mekan } : {}), ...(giris ? { giris } : {}), ...(odalar?.length ? { odalar } : {}), ...(kisiler?.length ? { kisiler } : {}), ...(kurban ? { kurban } : {}) });
+const kod = () => Math.random().toString(36).slice(2, 8).padEnd(6, "x");
+/* Sıradaki bulmacayı önceden hazırlar ki "Oyna" beklemesin */
+async function hazirla(sid, o) {
+  const id = `${o.N}-o${kod()}`, d = await uret(id, icerik(o));
+  if (S.sablon?.[sid]?.ts === o.ts && !S.sablon[sid].hazir) db.set(`katil/sablon/${sid}/hazir`, { id, d }).catch(() => {});
+}
+async function ozOyna(sid) {
+  const o = S.sablon?.[sid]; if (!o || S.hazirlik || S.busy) return;
+  S.hazirlik = sid; render(true);
+  try {
+    let h = o.hazir; if (!h?.id || S.gecmis?.[h.id] || S.yarim?.[h.id]) { const id = `${o.N}-o${kod()}`; h = { id, d: await uret(id, icerik(o)) }; }
+    const s = await db.tx(yol(), (c) => (c?.id && !c.bit && !c.pes ? undefined : { id: h.id, d: h.d, oz: icerik(o) }));
+    if (s?.committed !== false) { scrollTo(0, 0); await db.remove(`katil/sablon/${sid}/hazir`); hazirla(sid, o); }
+  } catch { hata(); }
+  S.hazirlik = null; render(true);
+}
+function ozAc(sid) {
+  const o = sid ? S.sablon?.[sid] : null, b = bosOz();
+  S.oz = o ? { ...b, sid, ad: o.ad || "", mekan: o.mekan || "", giris: o.giris || "", N: o.N, odalar: [...(o.odalar || [])], kisiler: (o.kisiler || []).map((x) => ({ ...x })), kurban: o.kurban ? { ...o.kurban } : b.kurban } : b;
+  S.page = "ozel"; render(true); scrollTo(0, 0);
+}
+async function ozKaydet() {
+  const o = S.oz, er = (t) => { $("#ozerr").textContent = t; }, ks = o.kisiler.slice(0, o.N - 3).map((k) => ({ ad: temiz(k.ad, 20), t: k.t })).filter((k) => k.ad), kr = { ad: temiz(o.kurban.ad, 20), t: o.kurban.t };
+  const od = o.odalar.slice(0, ODA_SAYISI[o.N]).map((x) => temiz(x, 18)).filter(Boolean), kc = (x) => x.toLocaleLowerCase("tr"), cift = (l) => l.find((x, i) => l.findIndex((y) => kc(y) === kc(x)) !== i);
+  if (!temiz(o.ad, 30)) return er("Vakaya bir ad verin");
+  const c = cift([...IDS.map((id) => temiz(name(id), 20)), ...ks.map((k) => k.ad), ...(kr.ad ? [kr.ad] : [])]); if (c) return er(`${c} iki kez yazılmış. Herkesin adı farklı olmalı, ikiniz zaten listedesiniz`);
+  const c2 = cift(od); if (c2) return er(`${c2} iki kez yazılmış. Odaların adı farklı olmalı`);
+  const sid = o.sid || kod(), y = { ...icerik({ ad: temiz(o.ad, 30), mekan: temiz(o.mekan), giris: temiz(o.giris, 160), odalar: od, kisiler: ks, kurban: kr.ad ? kr : null }), N: o.N, ts: now() };
+  try { await db.set(`katil/sablon/${sid}`, y); S.page = "oyun"; S.oz = null; render(true); scrollTo(0, 0); toast("Özel vaka kaydedildi, ikiniz de görüyorsunuz", 2600); hazirla(sid, y); } catch { er("Kaydedilemedi, tekrar deneyin"); }
 }
 /* Kelime Köprüsü'ndeki gibi: satırı sola kaydırınca sağdan "Sil" çıkar */
 const SIL_W = 84;
@@ -510,7 +610,8 @@ for (const t of ["pointerup", "pointercancel"]) document.addEventListener(t, (ev
 async function dosyaSil(id, el) {
   acikKay = null; el.style.height = el.offsetHeight + "px"; void el.offsetHeight; el.classList.add("gidiyor"); el.style.height = "0";
   await new Promise((r) => setTimeout(r, 220));
-  try { await db.update("katil", { [`yarim/${id}`]: null, [`dosya/${id}`]: null }); } catch { hata(); }
+  const k = S.gecmis?.[id], N = id[0], rk = k?.ms && !k.pes && k.ms === enIyi(N) ? { [`rekor/${N}`]: { ms: k.ms, ts: k.ts } } : {};   // rekor dosyayla birlikte silinmesin
+  try { await db.update("katil", { [`yarim/${id}`]: null, [`dosya/${id}`]: null, ...rk }); } catch { hata(); }
   render(true);
 }
 const artir = (k) => db.tx(yol(k), (c) => (c || 0) + 1);
@@ -525,6 +626,7 @@ async function ipucu() {
   } catch { hata(); }
   S.busy = false;
 }
+const dosyaAd = () => (S.r?.oz ? { ad: S.v.baslik } : {});
 async function suc(p) {
   if (S.busy) return; const v = S.v;
   if (cakisan().size) { sheet(null); return toast("Aynı satırda ya da sütunda iki kişi var", 2600); }
@@ -534,24 +636,25 @@ async function suc(p) {
     await db.tx(yol("suc"), (c) => (son = S.r.tek ? { m: p, e: p } : { ...(c || {}), [S.me]: p }));
     if (son.m !== son.e || son.m == null) { S.busy = false; return tazele(); }
     if (p === v.katil && hepsi() && v.coz.every((q, x) => kesin(x) === q)) {
-      const t = now(); await db.set(`katil/dosya/${S.id}`, { ts: t, ms: t - S.r.bas, yan: S.r.yan || 0, ipc: S.r.ipc || 0 }); await db.set(yol("bit"), t);
+      const t = now(), ms = t - S.r.bas, eski = enIyi(v.N), rek = eski && ms < eski;            // o seviyedeki ilk çözüm rekor sayılmaz, yalnızca kaydedilir
+      await db.update("katil", { [`dosya/${S.id}`]: { ts: t, ms, yan: S.r.yan || 0, ipc: S.r.ipc || 0, ...(rek ? { rek: 1 } : {}), ...dosyaAd() }, ...(!eski || rek ? { [`rekor/${v.N}`]: { ms, ts: t } } : {}), ...(rek ? { "vaka/rek": eski } : {}), "vaka/bit": t });
     } else { await db.remove(yol("suc")); await artir("yan"); }
   } catch { hata(); }
   S.busy = false;
 }
 async function pes() {
   if (S.busy || bitti()) return; S.busy = true;
-  try { const t = now(); await db.set(`katil/dosya/${S.id}`, { ts: t, pes: 1 }); await db.set(yol("pes"), t); } catch { hata(); }
+  try { const t = now(); await db.set(`katil/dosya/${S.id}`, { ts: t, pes: 1, ...dosyaAd() }); await db.set(yol("pes"), t); } catch { hata(); }
   S.busy = false;
 }
 /* Oyun verisi geldiğinde: iki telefonda da aynı anda kutlama ya da "olmadı" uyarısı */
 function onOyun(v) {
   if (v && !v.id) v = null;
   const yeniMi = (v?.id || null) !== S.id, once = S.loaded && !yeniMi ? S.r : undefined; S.r = v; S.loaded = true;
-  if (yeniMi) { vakaAc(v?.id || null); if (v?.bas && S.me) notTasi(); }
+  if (yeniMi) { vakaAc(v?.id || null, v); if (v?.bas && S.me) notTasi(); }
   if (v?.ara && v.bas && !v.bit && !v.pes) return ara();                       // önceki sürümde ara verilmiş dosya: yarım kalanlara taşı
   if (!S.usersLoaded) return;
-  if (once !== undefined && !once?.bit && v?.bit) { sheet(null); setTimeout(() => ["🔍", "⚖️", "👏"].forEach((e) => floatEmoji(e))); }
+  if (once !== undefined && !once?.bit && v?.bit) { sheet(null); setTimeout(() => (S.v.kisi[S.v.katil].oy ? ["🚨", "🚓", "😱"] : v.rek ? ["🏆", "🎉", "👏"] : ["🔍", "⚖️", "👏"]).forEach((e) => floatEmoji(e))); }
   if (once !== undefined && !once?.pes && v?.pes) sheet(null);
   if (once?.bas && (v?.yan || 0) > (once.yan || 0)) {
     sheet(null); const f = document.createElement("div"); f.className = "kirmizi"; $("#fx").appendChild(f); setTimeout(() => f.remove(), 700);
@@ -623,6 +726,13 @@ document.addEventListener("click", async (ev) => {
     case "ara": ara(); break;
     case "devam": if (Date.now() - kaydi > 350) devam(b.dataset.id); break;
     case "dosyasil": dosyaSil(b.dataset.id, b.closest(".kay")); break;
+    case "ozyeni": ozAc(null); break;
+    case "ozduzen": if (Date.now() - kaydi > 350) ozAc(b.dataset.id); break;
+    case "ozoyna": if (Date.now() - kaydi > 350) ozOyna(b.dataset.id); break;
+    case "ozkapat": S.page = "oyun"; S.oz = null; render(true); scrollTo(0, 0); break;
+    case "ozsev": S.oz.N = Number(b.dataset.n); { const y = scrollY; render(true); scrollTo(0, y); } break;
+    case "oztip": { const i = Number(b.dataset.i), k = i < 0 ? S.oz.kurban : S.oz.kisiler[i], l = Object.keys(TIP); k.t = l[(l.indexOf(k.t) + 1) % l.length]; b.textContent = TIP[k.t][0]; b.setAttribute("aria-label", TIP[k.t][1] + ", değiştir"); break; }
+    case "ozsil": { const el = b.closest(".kay"), id = b.dataset.id; acikKay = null; el.style.height = el.offsetHeight + "px"; void el.offsetHeight; el.classList.add("gidiyor"); el.style.height = "0"; await new Promise((r) => setTimeout(r, 220)); await db.remove(`katil/sablon/${id}`).catch(hata); render(true); break; }
     case "ipucu": ipucu(); break;
     case "suc": suc(Number(b.dataset.id)); break;
     case "pes": pes(); break;
@@ -654,6 +764,7 @@ document.addEventListener("submit", async (ev) => {
     if (!validRoom(c)) { $("#roomerr").textContent = "En az 6 karakter; sadece harf, rakam, - ve _"; return; }
     localStorage.setItem(ROOM_KEY, c); location.hash = encodeURIComponent(c); location.reload(); return;
   }
+  if (ev.target.dataset.act === "ozform") return ozKaydet();
   if (ev.target.dataset.act === "namesform") {
     const v = {}; for (const id of IDS) v[id] = ($("#nm-" + id)?.value || "").trim().slice(0, 20);
     if (!v.m || !v.e) { $("#nmerr").textContent = "İki ismi de yaz"; return; }
@@ -661,13 +772,16 @@ document.addEventListener("submit", async (ev) => {
     await db.update("users", { "m/name": v.m, "e/name": v.e }); S.editNames = false; render(true);
   }
 });
-document.addEventListener("input", (ev) => { if (ev.target.id === "nm" && S.draft) S.draft.name = ev.target.value; });
+document.addEventListener("input", (ev) => {
+  const o = S.oz, f = ev.target.dataset?.oz, i = Number(ev.target.dataset?.i), x = ev.target.value;
+  if (o && f) { if (f === "kisi") (i < 0 ? o.kurban : o.kisiler[i]).ad = x; else if (f === "oda") o.odalar[i] = x; else o[f] = x; $("#ozerr").textContent = ""; return; }
+  if (ev.target.id === "nm" && S.draft) S.draft.name = ev.target.value; });
 
 /* ===== Başlangıç ===== */
 /* İki oyuncuyu güncel adlarıyla şüphelilerin arasına koyar; ad değişince yeniden çağrılır */
-function kisiKur() { S.v = S.ham ? kisilestir(S.ham, IDS.map((id) => ({ id, ad: name(id) }))) : null; }
-function vakaAc(id) {   // açık dosya değişti: vakayı numarasından kur
-  S.id = id; S.ham = id ? vakaKur(id) : null; kisiKur(); try { S.herkes = id && store.getItem(HERKES_KEY) === id ? id : null; } catch { S.herkes = null; } S.svg = S.v ? planSVG(S.v.P) : null;
+function kisiKur() { S.v = S.ham ? kisilestir(S.ham, IDS.map((id) => ({ id, ad: name(id) })), S.r?.oz) : null; }
+function vakaAc(id, r) {   // açık dosya değişti: vakayı numarasından kur
+  S.id = id; S.ham = id ? (r?.oz ? ozelVaka(id, r.oz, r.d || 0) : vakaKur(id)) : null; kisiKur(); try { S.herkes = id && store.getItem(HERKES_KEY) === id ? id : null; } catch { S.herkes = null; } S.svg = S.v ? planSVG(S.v.P) : null;
   S.mod = "yer"; S.sec = S.kare = null; S.geri = []; sheet(null); sur = null;
 }
 function gunKur() {     // emojiler güne göre tutulur, eskiler silinir
@@ -692,6 +806,9 @@ async function init() {
   db.on("katil/oynanan", (v) => { S.oynanan = v || {}; if (S.usersLoaded) render(); });
   db.on("katil/vaka", onOyun);
   db.on("katil/yarim", (v) => { S.yarim = v || {}; if (S.usersLoaded) render(); });
+  db.on("katil/sablon", (v) => { S.sablon = v || {}; if (S.usersLoaded) render(); });
+  db.on("katil/rekor", (v) => { S.rekor = v || {}; if (S.usersLoaded) render(); });
+  db.on("katil/isaret", onIsaret);
   db.on("katil/dosya", (v) => { S.gecmis = v || {}; if (S.usersLoaded) render(); });
   setInterval(tick, 500);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
