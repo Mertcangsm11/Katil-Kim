@@ -115,7 +115,17 @@ i.m,.ek.m{background:var(--ml);color:#0f3f91}i.e,.ek.e{background:var(--el);colo
 /* araçlar */
 .alet{flex:none;display:flex;gap:6px;margin:8px 0}
 .alet>button{min-width:46px;min-height:44px;border-radius:12px;background:var(--card);display:flex;align-items:center;justify-content:center}
-.alet .ip{padding:0 12px;font-weight:700;font-size:14px;color:var(--gold)}
+.alet .ip{font-weight:700;font-size:14px;color:var(--gold)}
+.alet .kal{padding:0 10px;font-weight:700;font-size:clamp(11px,3.4vw,14px);gap:3px}
+.alet .kal.on{background:var(--kir);color:#fff}
+.alet .kal i{width:7px;height:7px;border-radius:50%;box-shadow:0 0 0 1.5px #fff}
+.alet .seg{min-width:0}.alet .seg button{flex:1 1 auto;padding:0 3px;font-size:clamp(11px,3.4vw,14px);white-space:nowrap}
+.alet .ip{padding:0 10px}
+.rad{display:grid;gap:8px;margin:12px 0 10px}
+.rad button{display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 14px;border-radius:14px;background:var(--card2);text-align:left;font-weight:700;font-size:16px}
+.rad small{display:block;font-weight:400;font-size:13px;color:var(--mut);margin-top:2px}
+.rad i{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--mut)}
+.rad [aria-checked=true] i{border:7px solid #fff;background:var(--card2)}
 .seg{flex:1;display:flex;background:var(--card);border-radius:12px;padding:3px}
 .seg button{flex:1;min-height:38px;border-radius:9px;font-weight:700;font-size:14px;color:var(--mut)}
 .seg button.on{background:#fff;color:var(--bg)}
@@ -189,3 +199,5 @@ i.m,.ek.m{background:var(--ml);color:#0f3f91}i.e,.ek.e{background:var(--el);colo
 @keyframes toast{0%{opacity:0}8%,85%{opacity:1}100%{opacity:0}}
 .conn{position:fixed;top:calc(env(safe-area-inset-top) + 6px);left:50%;transform:translateX(-50%);background:var(--bad);padding:6px 12px;border-radius:99px;font-size:12px;font-weight:700;z-index:45;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){.pulse,.jt,.pan,.yan .jt.yeni,.jt.yeni{animation:none}}
+
+.ks b,.sup button{overflow-wrap:anywhere}.sup button{min-width:0;font-size:13px}

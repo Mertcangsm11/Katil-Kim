@@ -281,6 +281,25 @@ export function vakaUret(anahtar, N, bas = 0) {
   }
 }
 
+/* ===== Oyuncular da şüpheli =====
+   Hazır vakaya iki oyuncuyu adlarıyla ekler. Vakanın kendisine (plan, çözüm, ifadeler) dokunmaz; yalnızca kişilerin adları değişir.
+   Oyuncuların baş harfini taşıyan karakterler çıkar, böylece her harf tek kişinindir. oyuncular: [{ id, ad }] */
+const ALFABE = "ABCÇDEFGĞHIİJKLMNOÖPQRSŞTUÜVWXYZ";
+const YEDEK_KURBAN = { e: ["Kemal", "Zeki", "Rıza"], k: ["Keriman", "Zerrin", "Rana"] };   // bir oyuncunun harfi V ise
+export function kisilestir(v, oyuncular) {
+  const V = v.V, dolu = new Set();
+  const oyn = oyuncular.map(({ id, ad }) => {
+    ad = String(ad).replace(/[<>&"`]/g, "").trim() || "Oyuncu";
+    const h = [...ad.toLocaleUpperCase("tr")].filter((x) => /\p{L}/u.test(x)).concat([..."ZYXWTSRPONMLKJ"]).find((x) => !dolu.has(x));   // iki oyuncunun harfi aynıysa ikinci, adındaki sonraki harfi alır
+    dolu.add(h); return { ad, h, oy: id };
+  });
+  const diger = v.kisi.slice(0, V).filter((k) => !dolu.has(k.h)).slice(0, V - oyn.length);
+  let kur = v.kisi[V]; if (dolu.has(kur.h)) { const ad = YEDEK_KURBAN[kur.c].find((x) => !dolu.has(x[0])); kur = { ...kur, ad, h: ad[0] }; }
+  const sira = (k) => { const i = ALFABE.indexOf(k.h); return i < 0 ? 99 : i; };
+  const kisi = [...diger, ...oyn].sort((a, b) => sira(a) - sira(b)).concat(kur), ad = kisi.map((k) => k.ad);
+  return { ...v, giris: v.giris.replace(v.kisi[V].ad, kur.ad), kisi: kisi.map((k, p) => ({ ...k, ip: p === V ? v.kisi[V].ip : v.ip[p].map((i) => yazi(v.P, i, ad)).join(" ") })) };
+}
+
 /* ===== Havuz ===== vaka numarası: "9-123" = 9×9'luk 123. vaka. Geçerli denemeler önceden bulunup doğrulandı. */
 export const BOYUTLAR = [6, 7, 8, 9];
 export const vakaKur = (id, d) => vakaUret(id, Number(id[0]), d ?? HAVUZ[id[0]]?.[Number(id.split("-")[1])] ?? 0);
