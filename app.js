@@ -226,6 +226,7 @@ function viewKapak() {
 }
 const MOD = [["yer", "Yerleştir"], ["not", "Not al"], ["x", "Çarpı"]];
 /* Her karede tek bir şey çizilir; öncelik: kesinleşen kişi > öneri > çarpı (otomatik ya da elle) > notlar */
+const carpi = (q, kim) => `<span class="xx e-${S.svg.etiket[q] || ""} ${kim == null ? "" : !S.r.tek && IDS.includes(kim) ? kim : "t"}"></span>`;   // kırmızı: oyun, mavi/pembe: koyan oyuncu, koyu: tek telefon
 let cizili = new Set();
 function hucreler(coz) {
   const v = S.v, N = v.N, yer = {}, simdi = new Set(); let h = "";
@@ -240,7 +241,7 @@ function hucreler(coz) {
       const o = karede(q), on = IDS.filter((id) => o[id] != null), ot = oto(q) != null, n = notlar(q);
       if (ot) c = "kp";
       if (on.length) ic = `<span class="onr e-${et}">${on.map((id) => `<i class="${id}">${v.kisi[o[id]].h}</i>`).join("")}</span>`;
-      else if (ot || S.r?.x?.["q" + q]) ic = `<span class="xx e-${et}"></span>`;
+      else if (ot || S.r?.x?.["q" + q]) ic = carpi(q, ot ? null : S.r.x["q" + q]);   // otomatik çarpı elle konanı örter
       else if (n.length) ic = `<span class="nt e-${et} ${n.length > 4 ? "cok" : ""}">${n.map((x) => `<i class="${x.k}">${v.kisi[x.p].h}</i>`).join("")}</span>`;
     }
     if (!coz && S.kare === q) c += " sk";
@@ -263,28 +264,37 @@ function kalkacak() {
   const v = S.v, cek = (p) => Object.fromEntries((S.r.tek || yanlis(p) ? IDS : [S.me]).map((id) => [`o/${id}/k${p}`, null]));
   if (S.kare != null) {
     const q = S.kare, p = karede(q)[S.me];
-    if (p != null) return kilitli(p) ? null : { d: cek(p), ad: v.kisi[p].ad };
+    if (p != null) return kilitli(p) || tam(p) ? null : { d: cek(p), ad: v.kisi[p].ad };
     if (karede(q)[other(S.me)] != null) return null;
     if (oto(q) != null) return null;
     if (S.r.x?.["q" + q]) return { d: { ["x/q" + q]: null }, ad: "Çarpı" };
     const n = notum(q); if (n.length) return { d: Object.fromEntries(n.map((k) => [k, null])), ad: S.r.tek ? "Notlar" : "Notların" };
     return null;
   }
-  const p = S.sec; return p != null && oneri(S.me, p) != null && !kilitli(p) ? { d: cek(p), ad: v.kisi[p].ad } : null;
+  const p = S.sec; return p != null && oneri(S.me, p) != null && !kilitli(p) && !tam(p) ? { d: cek(p), ad: v.kisi[p].ad } : null;
 }
-/* "Kaldır" aracı: dokunulan karede görünen şeyi kaldırır. Kapsam her vakada "yalnızca benimkiler" ile başlar;
+const YESIL = "Doğru seçimler kaldırılamaz";
+/* "Kaldır" aracı: dokunulan karede tek şey varsa onu kaldırır, birden çok şey varsa l döner ve hangisi olduğu sorulur.
+   Kırmızı kare sorulmadan kalkar, yeşil kare hiç kalkmaz. Kapsam her vakada "yalnızca benimkiler" ile başlar;
    "herkesinki" seçilirse yalnızca o vaka için ve yalnızca bu telefonda geçerlidir. */
 const HERKES_KEY = TEST ? "katil-herkes-t" : "katil-herkes";
 const herkes = () => !S.r?.tek && !!S.id && S.herkes === S.id;
 function silinecek(q) {
   const v = S.v, op = other(S.me), hep = S.r.tek || herkes(), kim = hep ? IDS : [S.me], o = karede(q), bas = "Onunkini de kaldırmak için Kaldır'a basılı tut";
-  if (o.k != null) return kilitli(o.k) ? { neden: "İpucuyla yerleşti, yeri kesin" } : { d: Object.fromEntries((yanlis(o.k) ? IDS : kim).map((id) => [`o/${id}/k${o.k}`, null])) };
-  if (IDS.some((id) => o[id] != null)) { const l = kim.filter((id) => o[id] != null); return l.length ? { d: Object.fromEntries(l.map((id) => [`o/${id}/k${o[id]}`, null])) } : { neden: `Bunu ${name(op)} önerdi. ${bas}` }; }
-  const ot = oto(q); if (ot != null && acik(v.P, q)) return { neden: `Otomatik çarpı, ${v.kisi[ot].ad} yerinden kalkınca gider` };
+  if (o.k != null) return tam(o.k) ? { neden: YESIL } : { d: Object.fromEntries(IDS.map((id) => [`o/${id}/k${o.k}`, null])) };
+  const on = IDS.filter((id) => o[id] != null).map((id) => ({ p: o[id], id, tur: "öneri", y: [`o/${id}/k${o[id]}`] }));
+  if (on.length) return on.length > 1 ? { l: on } : kim.includes(on[0].id) ? { d: { [on[0].y[0]]: null } } : { neden: `Bunu ${name(op)} önerdi. ${bas}` };
+  const ot = oto(q); if (ot != null && acik(v.P, q)) return { neden: "Oyunun koyduğu çarpılar kaldırılamaz" };
   const x = S.r.x?.["q" + q]; if (x) return hep || x !== op ? { d: { ["x/q" + q]: null } } : { neden: `Bu çarpıyı ${name(op)} koydu. ${bas}` };
-  const n = kisiler_().filter((p) => kesin(p) == null).flatMap((p) => kim.filter((id) => notVar(id, q, p) && oneri(id, p) == null).map((id) => `not/${id}/q${q}/k${p}`));
-  if (n.length) return { d: Object.fromEntries(n.map((k) => [k, null])) };
-  return { neden: notlar(q).length ? `Bu notu ${name(op)} aldı. ${bas}` : "Bu karede kaldıracak bir şey yok" };
+  const no = notlar(q).flatMap(({ p }) => { const l = IDS.filter((id) => notVar(id, q, p) && oneri(id, p) == null), y = (id) => `not/${id}/q${q}/k${p}`; return S.r.tek ? [{ p, id: null, tur: "not", y: l.map(y) }] : l.map((id) => ({ p, id, tur: "not", y: [y(id)] })); });
+  if (no.length > 1) return { l: no };
+  if (!no.length) return { neden: "Bu karede kaldıracak bir şey yok" };
+  return S.r.tek || kim.includes(no[0].id) ? { d: Object.fromEntries(no[0].y.map((k) => [k, null])) } : { neden: `Bu notu ${name(op)} aldı. ${bas}` };
+}
+/* Çok şeyli karede hangisinin kalkacağını soran pencere */
+function secHTML() {
+  const l = silinecek(S.silKare)?.l || [];
+  return `<h2>Hangisini silmek istiyorsun?</h2><div class="kls">${l.map((x) => `<button data-act="silsec" data-y="${x.y.join(" ")}"><i class="${x.id || "t"}">${S.v.kisi[x.p].h}</i><span>${S.v.kisi[x.p].ad}<small>${x.id ? x.id === S.me ? `Senin ${x.tur}${x.tur === "not" ? "un" : "n"}` : `${esc(in_(name(x.id)))} ${x.tur}${x.tur === "not" ? "u" : "si"}` : "Not"}</small></span></button>`).join("")}</div><button class="btn" data-act="silsec">Hepsini sil</button>`;
 }
 const silBtn = () => `Kaldır${herkes() ? `<i class="m"></i><i class="e"></i>` : ""}`;
 /* Tahtanın üstündeki satır: seçili kareye ya da araca göre ne yapılabileceğini söyler */
@@ -292,17 +302,17 @@ function satir() {
   const v = S.v, op = other(S.me), n = tamlar().length, y = kesinler().length - n, kal = kalkacak(), sil = kal ? `<button class="kld" data-act="kaldir">Kaldır</button>` : "";
   if (S.kare != null) {
     const o = karede(S.kare), ben = o[S.me], ob = o[op];
-    if (o.k != null) return `<span>${yanlis(o.k) ? `${v.kisi[o.k].ad} burada değil` : `${v.kisi[o.k].ad} burada${kilitli(o.k) ? ", ipucuyla yerleşti" : ""}`}</span>${sil}`;
+    if (o.k != null) return `<span>${yanlis(o.k) ? `${v.kisi[o.k].ad} burada değil` : `${v.kisi[o.k].ad} burada. ${YESIL}`}</span>${sil}`;
     if (ob != null && ben == null) return `${avHTML(op, 28)}<span>${esc(name(op))}: ${v.kisi[ob].ad} burada</span><button class="onay" data-act="onayla">Bence de</button>`;
     if (ben != null) return `<span>Önerin: ${v.kisi[ben].ad}${ob != null ? `, ${esc(name(op))}: ${v.kisi[ob].ad}` : ""}</span>${sil}`;
     const ot = oto(S.kare); if (ot != null) return `<span>Burada kimse olamaz, ${v.kisi[ot].ad} bu ${((v.coz[ot] / v.N) | 0) === ((S.kare / v.N) | 0) ? "satırda" : "sütunda"}</span>`;
     if (kal) return `<span>${kal.ad === "Çarpı" ? "Burayı çarpıladınız" : "Burada not var"}</span>${sil}`;
     return `<span>Bu karede kim vardı? Aşağıdan seç</span>`;
   }
-  if (S.mod === "sil") return `<span>${S.r.tek ? "Kaldırmak istediğin kareye dokun" : herkes() ? "Dokunduğun karede ikinizinki de kalkar" : "Dokunduğun karede yalnızca seninki kalkar"}</span>`;
+  if (S.mod === "sil") return `<span>${S.r.tek ? "Kaldırmak istediğin kareye dokun" : herkes() ? "Dokun, ikinizin eklediği de kalkar" : "Dokun, kendi eklediğin kalkar"}</span>`;
   if (S.mod === "x") return `<span>Kimsenin olamayacağı karelere dokun</span>`;
   if (S.mod === "not") return `<span>${S.sec != null ? konmus(S.sec) ? `${v.kisi[S.sec].ad} zaten yerleşti, başka birini seç` : `${v.kisi[S.sec].ad} nerelerde olabilir? Karelere dokun` : "Aşağıdan bir kişi seç"}</span>`;
-  if (S.sec != null) return `<span>${v.kisi[S.sec].ad} ${tam(S.sec) ? "doğru yerde" : yanlis(S.sec) ? "yanlış yerde" : "neredeydi? Kareye dokun"}</span>${sil}`;
+  if (S.sec != null) return `<span>${v.kisi[S.sec].ad} ${tam(S.sec) ? "doğru yerde, kaldırılamaz" : yanlis(S.sec) ? "yanlış yerde" : "neredeydi? Kareye dokun"}</span>${sil}`;
   const bek = S.r.tek ? 0 : kisiler_().filter((p) => oneri(op, p) != null && kesin(p) == null).length;
   if (bek) return `${avHTML(op, 28)}<span>${esc(name(op))} ${bek} kişi için öneri yaptı</span>`;
   return `<span>${n}/${v.N} kişi doğru yerde${y ? `, ${y} yanlış` : ""}</span>`;
@@ -361,10 +371,11 @@ function sheetHTML() {
     return `<h2>Nasıl oynanır</h2><ol class="kural"><li>Herkesi plandaki bir kareye yerleştir. Her satırda ve her sütunda yalnızca bir kişi olabilir.</li><li>Her şüphelinin ifadesi doğrudur ve yerini daraltır.</li><li>Kurbanın ifadesi yoktur. Şüphelilerin hepsi yerleşince boş kalan tek satır ve sütunun kesiştiği kareye konur.</li><li>Kurbanın odasında tek bir kişi daha vardır. O kişi katildir.</li><li>${esc(name("m"))} ve ${esc(name("e"))} de şüpheliler arasında. Katil ikinizden biri çıkabilir.</li></ol>
     <h3>Üzerine kişi konur</h3>${g(t.filter((x) => ESYA[x].ust))}<h3>Üzerine kişi konmaz</h3>${g(t.filter((x) => !ESYA[x].ust))}
     <h3>İfadeleri okurken</h3><ul class="kural"><li>"Yanında": aynı odada, üst, alt, sağ ya da soldaki kare. Çapraz sayılmaz, duvarın öbür tarafı da sayılmaz.</li><li>"Odanın köşesinde": odanın dört köşe karesinden biri. O karede sandalye, yatak ya da halı varsa yine köşe sayılır ve oraya kişi konabilir.</li><li>"Pencere önünde": duvarında mavi pencere olan kare.</li><li>"Tek kişiydi" ve "yalnızdı" derken kurban da kişi sayılır.</li></ul>
-    <h3>Araçlar</h3><ul class="kural"><li>Yerleştir: kareye dokunup kişiyi seç ya da önce kişiye, sonra kareye dokun.</li><li>Not al: kişiyi seç, olabileceği karelere dokun. Küçük harfi düşer. Ayrı ayrı oynarken notları ikiniz de görürsünüz: ${esc(name("m"))} mavi, ${esc(name("e"))} pembe. Kişiyi yerleştirince notları silinir, kaldırırsan geri gelir.</li><li>Çarpı: kimsenin olamayacağını anladığın kareleri işaretler. Doğru yerleşen kişinin satırı ve sütunu kendiliğinden çarpılanır. Parmağını sürükleyebilirsin, çarpıları ikiniz de görürsünüz.</li><li>Kaldır düğmesi: bas, sonra karelere dokun. Yerleştirme, not ya da çarpı fark etmez, o karede ne eklediysen kalkar. Ayrı ayrı oynarken düğmeye basılı tutarsan herkesinkini kaldırmayı da seçebilirsin.</li><li>Tek kareyi kaldırmak için: Yerleştir açıkken kareye dokun, üstte çıkan Kaldır'a bas. Yerleşmiş kişiye aşağıdan dokunarak da kaldırabilirsin.</li><li>Geri al oku: son hamleden başlayarak her basışta bir hamle geri gider.</li></ul>
+    <h3>Araçlar</h3><ul class="kural"><li>Yerleştir: kareye dokunup kişiyi seç ya da önce kişiye, sonra kareye dokun.</li><li>Not al: kişiyi seç, olabileceği karelere dokun. Küçük harfi düşer. Ayrı ayrı oynarken notları ikiniz de görürsünüz: ${esc(name("m"))} mavi, ${esc(name("e"))} pembe. Kişiyi yerleştirince notları silinir, kaldırırsan geri gelir.</li><li>Çarpı: kimsenin olamayacağını anladığın kareleri işaretler. Doğru yerleşen kişinin satırı ve sütunu kendiliğinden çarpılanır. Parmağını sürükleyebilirsin, çarpıları ikiniz de görürsünüz. Oyunun koyduğu çarpı kırmızı, seninkiler kendi renginde görünür. Oyun aynı kareye çarpı koyarsa onunki görünür.</li><li>Kaldır düğmesi: bas, sonra karelere dokun. Karede tek şey varsa hemen kalkar, birden çok not ya da öneri varsa hangisini kaldıracağını sorar. Kırmızı kare sorulmadan kalkar, yeşil kare kaldırılamaz. Ayrı ayrı oynarken düğmeye basılı tutarsan onun tek başına duran not, çarpı ve önerilerini de kaldırabilirsin.</li><li>Tek kareyi kaldırmak için: Yerleştir açıkken kareye dokun, üstte çıkan Kaldır'a bas. Yerleşmiş kişiye aşağıdan dokunarak da kaldırabilirsin.</li><li>Geri al oku: son hamleden başlayarak her basışta bir hamle geri gider.</li></ul>
     <h3>Kare işaretlemek</h3><p>Bir kareye basılı tut. O kare ikinizin ekranında da yanıp söner, dolu ya da boş olması fark etmez.</p><h3>Ara vermek</h3><p>Sol üstteki oka bas. Süre durur, vaka yarım kalan dosyalarda sizi bekler. Birden çok vakayı yarım bırakabilirsiniz. Listeden silmek için satırı sola kaydır.</p><h3>Ayrı ayrı oynarken</h3><div class="renk"><span><i class="m">A</i>${esc(name("m"))} öneriyor</span><span><i class="e">A</i>${esc(name("e"))} öneriyor</span><span><i class="t">A</i>Ortak karar, doğru yer</span><span><i class="t y">A</i>Ortak karar, yanlış yer</span></div><p>Biriniz öneri yapar, öbürü aynı kişiyi aynı kareye koyarsa kesinleşir. Biriniz vazgeçerse yeniden öneriye döner. Katili de birlikte seçersiniz.</p>${ka}`;
   }
   if (S.sheet === "ipucu") return `<h2>İpucu</h2><p>Bir kişi doğru karesine yerleşir ve orada kalır.</p><button class="btn" data-act="ipucu">İpucu al</button>${ka}`;
+  if (S.sheet === "silsec") return secHTML() + ka;
   if (S.sheet === "kapsam") return `<h2>Kimin eklediği kalksın?</h2><div class="rad" role="radiogroup">${[[0, "Yalnızca benimkiler"], [1, "Herkesinki", `${esc(name(other(S.me)))} ne eklediyse o da kalkar`]].map(([h, t, a]) => `<button role="radio" aria-checked="${herkes() === !!h}" data-act="kapsam" data-h="${h}"><i></i><span>${t}${a ? `<small>${a}</small>` : ""}</span></button>`).join("")}</div><p class="mut small">Bu vaka boyunca geçerlidir. Yeni vakada yeniden "Yalnızca benimkiler" olur.</p>${ka}`;
   if (S.sheet === "cik") return `<h2>Ana ekrana dön</h2><p>Vaka yarım kalan dosyalara kaydedilir, süre durur. İkiniz de ana ekrana dönersiniz, sonra "Devam et" ile kaldığınız yerden sürdürürsünüz.</p><button class="btn" data-act="ara">Kaydet ve ana ekrana dön</button><button class="btn ghost" data-act="kapat">Oyunda kal</button>`;
   if (S.sheet === "cekil") return `<h2>Çözümü göster</h2><p>Dosya ikiniz için de kapanır ve çözülemedi olarak kaydedilir.</p><button class="btn" data-act="pes">Çözümü göster</button>${ka}`;
@@ -437,6 +448,7 @@ function tazele() {   // sayfayı baştan çizmeden tahtayı, kişi listesini ve
   const kh = kisiler(); if (k._h !== kh) { k._h = kh; $$(".ks", k).forEach((x) => x.remove()); son.insertAdjacentHTML("beforebegin", kh); k.scrollTop = y; }
   $$("#modlar button").forEach((b) => b.classList.toggle("on", b.dataset.m === S.mod));
   const sb = $("#silbtn"); if (sb) { yaz(sb, silBtn()); sb.classList.toggle("on", S.mod === "sil"); sb.setAttribute("aria-pressed", S.mod === "sil"); }
+  if (S.sheet === "silsec") { if (silinecek(S.silKare).l) sheet("silsec"); else sheet(null); }   // öbür telefonda değiştiyse
   if (S.sheet === "sucla") { if (hepsi()) sheet("sucla"); else sheet(null); }
 }
 
@@ -448,6 +460,7 @@ function koy(p, q) {
   const v = S.v;
   if (kilitli(p)) return toast("İpucuyla yerleşti, yeri kesin");
   const ks = karede(q).k; if (ks != null && ks !== p && kilitli(ks)) return toast("Bu kare ipucuyla doldu");
+  if (tam(p) || (ks != null && tam(ks))) { S.sec = S.kare = null; tazele(); return toast(YESIL); }
   const ot = oto(q), geriCek = (S.r.tek ? IDS : [S.me]).every((id) => oneri(id, p) === q);
   if (ot != null && ot !== p && !geriCek) { S.sec = S.kare = null; tazele(); return toast(`Burada olamaz, ${v.kisi[ot].ad} aynı satırda ya da sütunda`, 2600); }
   const d = {}, kim = S.r.tek ? IDS : [S.me], cek = kim.every((id) => oneri(id, p) === q);
@@ -456,9 +469,10 @@ function koy(p, q) {
   S.sec = S.kare = null; hamle(d);
   if (!cek && kesin(p) != null) toast(tam(p) ? `Doğru! ${v.kisi[p].ad} burada` : `Yanlış, ${v.kisi[p].ad} burada değil`, 2200);
 }
+const silSor = (q) => { S.silKare = q; S.sec = S.kare = null; tazele(); sheet("silsec"); };
 function dokun(q) {
   const v = S.v;
-  if (S.mod === "sil") { const k = silinecek(q); return k.d ? hamle(k.d) : toast(k.neden, k.neden.length > 45 ? 3200 : 1900); }
+  if (S.mod === "sil") { const k = silinecek(q); if (k.l) return silSor(q); return k.d ? hamle(k.d) : toast(k.neden, k.neden.length > 45 ? 3200 : 1900); }
   if (!acik(v.P, q)) return toast(`${ESYA[v.P.esya[q]].ad} var, buraya kişi konmaz`);
   if (S.mod === "yer") { if (S.sec != null) return koy(S.sec, q); S.kare = S.kare === q ? null : q; return tazele(); }
   if (S.sec == null) return toast("Önce aşağıdan bir kişi seç");
@@ -474,7 +488,7 @@ const kareBul = (ev) => { const e = document.elementFromPoint(ev.clientX, ev.cli
 function ele(q) {
   if (q == null || !acik(S.v.P, q) || Object.values(karede(q)).some((x) => x != null) || oto(q) != null) return;   // dolu, önerili ya da otomatik çarpılı kareye dokunma
   const k = "x/q" + q; if (k in sur.d || !!oku(k) === sur.ekle) return;
-  sur.d[k] = sur.ekle ? S.me : null; $(`#iz [data-q="${q}"]`).innerHTML = sur.ekle ? `<span class="xx e-${S.svg.etiket[q] || ""}"></span>` : "";
+  sur.d[k] = sur.ekle ? S.me : null; $(`#iz [data-q="${q}"]`).innerHTML = sur.ekle ? carpi(q, S.me) : "";
 }
 /* Kısa dokunuş parmak kalkınca işlenir; yarım saniye basılı tutmak kareyi iki ekranda da yakıp söndürür. */
 let basK = null;             // { q, id, x, y, t }
@@ -719,8 +733,14 @@ document.addEventListener("click", async (ev) => {
     case "kapsam": S.herkes = b.dataset.h === "1" ? S.id : null; try { S.herkes ? store.setItem(HERKES_KEY, S.id) : store.removeItem(HERKES_KEY); } catch {} S.mod = "sil"; S.sec = S.kare = null; sheet(null); tazele(); break;
     case "kisi": { if (!oynuyor()) break; const p = Number(b.dataset.id); if (S.mod === "yer" && S.kare != null) { koy(p, S.kare); break; } if (S.mod === "x" || S.mod === "sil") S.mod = "yer"; S.sec = S.sec === p ? null : p; tazele(); break; }
     case "onayla": { const p = karede(S.kare)[other(S.me)]; if (p != null) koy(p, S.kare); break; }
-    case "kaldir": { const k = kalkacak(); S.sec = S.kare = null; if (k) { hamle(k.d); toast(`${k.ad} kaldırıldı`); } else tazele(); break; }
-    case "geri": { const o = S.geri.pop(); S.sec = S.kare = null; if (!o) { toast("Geri alınacak hamle yok"); tazele(); break; } for (const k in o) if (/^o\//.test(k) && kilitli(k.split("/k")[1])) delete o[k]; uygula(o); break; }
+    case "silsec": {   // pencere açıkken kare değişmiş olabilir: yalnızca hâlâ duranlar silinir
+      const l = (silinecek(S.silKare).l || []).flatMap((x) => x.y), y = b.dataset.y ? b.dataset.y.split(" ").filter((k) => l.includes(k)) : l; sheet(null); if (y.length) hamle(Object.fromEntries(y.map((k) => [k, null]))); break; }
+    case "kaldir": { if (S.kare != null && silinecek(S.kare).l) { silSor(S.kare); break; } const k = kalkacak(); S.sec = S.kare = null; if (k) { hamle(k.d); toast(`${k.ad} kaldırıldı`); } else tazele(); break; }
+    case "geri": { const o = S.geri.pop(); S.sec = S.kare = null; if (!o) { toast("Geri alınacak hamle yok"); tazele(); break; } 
+      const ki = (k) => /^o\//.test(k) ? Number(k.split("/k")[1]) : null;
+      if (Object.keys(o).some((k) => ki(k) != null && tam(ki(k)))) { toast(YESIL); tazele(); break; }      // yeşil kare geri alarak da kalkmaz
+      for (const k in o) if (ki(k) != null && o[k] != null && tamlar().some((p) => S.v.coz[p] === o[k])) delete o[k];
+      uygula(o); break; }
     case "tek": db.set("katil/tek", b.dataset.t === "1").catch(hata); break;
     case "don": don(); break;
     case "ara": ara(); break;
