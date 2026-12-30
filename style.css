@@ -238,3 +238,10 @@ i.m,.ek.m{background:var(--ml);color:#0f3f91}i.e,.ek.e{background:var(--el);colo
 .field .seg.sev{margin:6px 0 0;background:var(--card2)}
 .ksat{display:flex;gap:8px;margin-top:6px}.ksat button{flex:none;width:50px;border-radius:14px;background:var(--card2);font-size:24px}.ksat input{margin-top:0}
 @media (prefers-reduced-motion:reduce){.yaka i{animation:none}}
+
+/* durdurma ve ipucu seçimi */
+.ust .dr{position:relative;display:block;margin:-8px auto 0;padding:8px 34px 0;font:inherit;color:inherit;min-height:36px}.ust .dr svg{position:absolute;right:4px;top:50%;margin-top:-7px}
+.durk{position:relative;margin-top:44px}.durk .bul{filter:blur(16px) saturate(.6) brightness(.6);pointer-events:none;overflow:hidden;border-radius:14px}
+.durk .card{position:absolute;left:14px;right:14px;top:50%;transform:translateY(-50%);margin:0;padding:22px 18px 18px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.45)}
+.durk h2{font-family:Baslik,serif;font-weight:400;font-size:24px;line-height:1.15;margin-bottom:8px}.durk p{font-size:15px;line-height:1.45;color:var(--mut);margin-bottom:16px}.durk .btn+.btn{margin-top:10px}
+.sup .sc .yz{box-shadow:0 0 0 4px var(--gold)}.sup .sc{color:var(--gold)}.pan .btn:disabled{background:var(--card2);color:var(--mut)}
